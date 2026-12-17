@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditorías de Descarga — Griff Oil</title>
+<style>
+:root{--R:#C00000;--N:#1a1a1a;--BG:#f4f5f7;--BO:#e0e2e8;--GT:#6b7280;--G:#1D9E75;--A:#EF9F27;--O:#E07B39;--B:#378ADD}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Calibri,"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,Arial,sans-serif;background:var(--BG);color:var(--N);font-size:14px}
+button{font-family:inherit;cursor:pointer}
+input,select{font-family:inherit;font-size:16px}
+header{position:sticky;top:0;z-index:20;background:var(--N);color:#fff;height:52px;display:flex;align-items:center;gap:12px;padding:0 16px;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.badge{background:var(--R);color:#fff;font-weight:700;font-size:11px;letter-spacing:2px;padding:4px 8px;border-radius:2px;white-space:nowrap}
+.htit{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{display:flex;gap:4px;margin-left:auto;align-items:center}
+.tab{background:rgba(255,255,255,.08);color:#d1d5db;border:0;padding:7px 12px;border-radius:4px;font-size:13px;white-space:nowrap}
+.tab.on{background:var(--R);color:#fff}
+.usr-chip{position:relative}
+.usr-menu{display:none;position:absolute;right:0;top:40px;background:#fff;color:var(--N);border:1px solid var(--BO);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.18);min-width:220px;z-index:30;text-align:left}
+.usr-menu.on{display:block}
+.usr-menu .who{padding:12px 14px;border-bottom:1px solid var(--BO);font-size:13px}
+.usr-menu .who b{display:block;font-size:14px}
+.usr-menu .who span{color:var(--GT)}
+.usr-menu button{display:block;width:100%;background:none;border:0;text-align:left;padding:11px 14px;font-size:14px}
+.usr-menu button:hover{background:var(--BG)}
+/* filtros */
+.filtros{position:sticky;top:52px;z-index:15;background:#fff;border-bottom:1px solid var(--BO);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.f{display:flex;flex-direction:column;gap:3px;min-width:130px;flex:1 1 140px;max-width:240px}
+.f label{font-size:11px;color:var(--GT);text-transform:uppercase;letter-spacing:.5px}
+.f select,.f input{font-size:14px;padding:7px 8px;border:1px solid var(--BO);border-radius:4px;background:#fff;width:100%}
+.f.fecha{max-width:150px;min-width:120px}
+.btn{background:var(--R);color:#fff;border:0;border-radius:4px;padding:9px 14px;font-size:14px;font-weight:600}
+.btn.sec{background:#fff;color:var(--N);border:1px solid var(--BO);font-weight:400}
+.btn:disabled{opacity:.6}
+main{max-width:1400px;margin:0 auto;padding:16px}
+.view{display:none}.view.on{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--BO);border-radius:6px;padding:12px 14px;border-top:3px solid var(--N)}
+.kpi .l{font-size:11px;color:var(--GT);text-transform:uppercase;letter-spacing:.5px}
+.kpi .v{font-size:26px;font-weight:700;margin-top:4px;line-height:1.1}
+.kpi .s{font-size:12px;color:var(--GT);margin-top:2px}
+.kpi.g{border-top-color:var(--G)}.kpi.a{border-top-color:var(--A)}.kpi.r{border-top-color:var(--R)}.kpi.b{border-top-color:var(--B)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{background:#fff;border:1px solid var(--BO);border-radius:6px;padding:14px 16px;min-width:0}
+.card h3{font-size:13px;text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h3 small{font-weight:400;text-transform:none;letter-spacing:0;color:var(--GT);font-size:12px}
+.c12{grid-column:span 12}.c8{grid-column:span 8}.c7{grid-column:span 7}.c6{grid-column:span 6}.c5{grid-column:span 5}.c4{grid-column:span 4}
+@media(max-width:1000px){.c8,.c7,.c6,.c5,.c4{grid-column:span 12}}
+/* barras por mes */
+.mes-wrap{overflow-x:auto;padding-bottom:4px}
+.mes{position:relative;height:210px;display:flex;align-items:flex-end;gap:3px;padding:18px 0 0;min-width:100%}
+.mes .col{flex:1 0 16px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+.mes .bar{width:100%;max-width:34px;background:#4b5563;border-radius:2px 2px 0 0;min-height:1px}
+.mes .bar.ok{background:var(--G)}
+.mes .num{font-size:11px;color:var(--N);margin-bottom:2px}
+.mes .obj{position:absolute;left:0;right:0;border-top:2px dashed var(--R);pointer-events:none}
+.mes .obj span{position:absolute;right:0;top:-17px;font-size:11px;color:var(--R);background:#fff;padding:0 4px}
+.mes-lbl{display:flex;gap:3px;min-width:100%}
+.mes-lbl div{flex:1 0 16px;font-size:10px;color:var(--GT);text-align:center;white-space:nowrap;overflow:visible}
+.leyenda{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--GT);margin-top:8px}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+/* torta */
+.pie-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.pie{width:150px;height:150px;border-radius:50%;position:relative;flex:0 0 auto}
+.pie::after{content:'';position:absolute;inset:28px;background:#fff;border-radius:50%}
+.pie b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1;font-size:22px;flex-direction:column}
+.pie b small{font-size:11px;color:var(--GT);font-weight:400}
+.pie-leg{flex:1;min-width:160px}
+.pie-leg div{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--BG);font-size:13px}
+.pie-leg i{width:11px;height:11px;border-radius:2px;flex:0 0 auto}
+.pie-leg span{margin-left:auto;font-weight:700;white-space:nowrap}
+/* barras horizontales */
+.bar-item{margin-bottom:9px;cursor:default}
+.bar-item .t{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:3px}
+.bar-item .t span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar-item .t span:last-child{white-space:nowrap;font-weight:700}
+.bar-track{height:9px;background:var(--BG);border-radius:5px;position:relative;overflow:visible}
+.bar-fill{height:100%;border-radius:5px;background:var(--N)}
+.band{position:absolute;top:-3px;bottom:-3px;background:rgba(29,158,117,.18);border-left:2px solid var(--G);border-right:2px solid var(--G)}
+.clic{cursor:pointer}.clic:hover .t span:first-child{color:var(--R);text-decoration:underline}
+/* tablas */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--N);color:#fff;text-align:left;font-weight:600;padding:8px 9px;white-space:nowrap;position:sticky;top:0}
+th.s{cursor:pointer}th.s:hover{background:#333}
+td{padding:7px 9px;border-bottom:1px solid var(--BO);vertical-align:top}
+tr.row:hover td{background:#fafafa;cursor:pointer}
+td.n,th.n{text-align:right;white-space:nowrap}
+.scroll{max-height:460px;overflow:auto}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;white-space:nowrap;color:#fff}
+.pill.g{background:var(--G)}.pill.a{background:var(--A)}.pill.r{background:var(--R)}.pill.o{background:var(--O)}.pill.b{background:var(--B)}.pill.n{background:#9ca3af}
+.obs{color:#374151;max-width:520px}
+.muted{color:var(--GT)}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tools input[type=search]{font-size:14px;padding:6px 9px;border:1px solid var(--BO);border-radius:4px;min-width:200px}
+.tools label{font-size:12px;color:var(--GT);display:flex;gap:5px;align-items:center;text-transform:none;letter-spacing:0;font-weight:400}
+/* tarjetas mobile */
+.cards-m{display:none}
+.mcard{border:1px solid var(--BO);border-radius:6px;padding:10px 12px;margin-bottom:8px;background:#fff}
+.mcard .h{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.mcard .d{font-size:12px;color:var(--GT);margin-top:3px}
+@media(max-width:899px){header .badge{display:none}.tab{padding:7px 8px;font-size:12px}header{gap:6px;padding:0 8px}.tbl-desk{display:none}.cards-m{display:block}main{padding:10px}.htit{display:none}.filtros{position:static}}
+/* modal */
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto}
+.modal.on{display:flex}
+.mbox{background:#fff;border-radius:8px;max-width:760px;width:100%;overflow:hidden}
+.mhead{background:var(--N);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.mhead h4{font-size:16px}.mhead p{font-size:12px;color:#d1d5db;margin-top:3px}
+.mhead button{background:none;border:0;color:#fff;font-size:22px;line-height:1}
+.mbody{padding:16px 18px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px;margin-bottom:14px}
+.dgrid div{font-size:13px}.dgrid span.k{display:block;font-size:11px;color:var(--GT);text-transform:uppercase;letter-spacing:.4px}
+.chk-list div{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--BG);font-size:13px;align-items:flex-start}
+.chk-list b{flex:0 0 24px;color:var(--GT);font-weight:400}
+.chk-list .q{flex:1}
+.nota{background:#fdf3e3;border-left:3px solid var(--A);padding:9px 12px;font-size:13px;margin:10px 0;border-radius:3px}
+.empty{color:var(--GT);text-align:center;padding:24px;font-size:13px}
+/* toast */
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--N);color:#fff;padding:11px 18px;border-radius:6px;font-size:14px;z-index:60;display:none;max-width:90%}
+#toast.err{background:var(--R)}#toast.on{display:block}
+#cargando{position:fixed;inset:52px 0 0 0;background:rgba(244,245,247,.85);display:none;align-items:center;justify-content:center;z-index:12;font-size:15px;color:var(--GT)}
+#cargando.on{display:flex}
+/* acceso */
+#login,#clave{position:fixed;inset:0;background:var(--N);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
+#login.on,#clave.on{display:flex}
+.acc-box{background:#fff;border-radius:8px;padding:26px 24px;max-width:380px;width:100%}
+.acc-box h2{font-size:18px;margin:14px 0 4px}
+.acc-box p{font-size:13px;color:var(--GT);margin-bottom:16px}
+.acc-box label{display:block;font-size:12px;color:var(--GT);margin:10px 0 4px}
+.acc-box input{width:100%;padding:11px 12px;border:1px solid var(--BO);border-radius:4px;font-size:16px}
+.acc-box .btn{width:100%;padding:13px;margin-top:16px;font-size:15px}
+.acc-err{color:var(--R);font-size:13px;margin-top:10px;min-height:16px}
+.usr-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+.usr-form label{font-size:11px;color:var(--GT);text-transform:uppercase;display:block;margin-bottom:3px}
+.usr-form input,.usr-form select{width:100%;padding:8px;border:1px solid var(--BO);border-radius:4px;font-size:14px}
+.prov{background:#fdf3e3;border:1px solid var(--A);border-radius:6px;padding:12px 14px;margin-top:12px;display:none}
+.prov code{font-size:22px;font-weight:700;letter-spacing:2px;display:inline-block;margin:6px 10px 6px 0}
+.tag{display:inline-block;padding:2px 7px;border-radius:10px;font-size:11px;margin:1px;background:var(--BG);border:1px solid var(--BO)}
+.tag.g{background:#e6f5f0;border-color:var(--G);color:#11694e}.tag.r{background:#fbe9e9;border-color:var(--R);color:var(--R)}.tag.a{background:#fdf3e3;border-color:var(--A);color:#8a5a0f}
+#tblUsr input,#tblUsr select{font-size:13px;padding:5px;border:1px solid var(--BO);border-radius:3px}
+.mini{font-size:12px;padding:5px 9px}
+</style>
+</head>
+<body>
+<header>
+  <span class="badge">GRIFF OIL</span>
+  <span class="htit" id="htit">Auditorías de Descarga</span>
+  <div class="tabs" id="tabs" style="display:none">
+    <button class="tab on" data-v="vPres" onclick="goTo('vPres')">Presenciales</button>
+    <button class="tab" data-v="vVirt" onclick="goTo('vVirt')">Cámaras (CCTV)</button>
+    <button class="tab" data-v="vUsr" id="tabUsr" style="display:none" onclick="goTo('vUsr')">Usuarios</button>
+    <div class="usr-chip" id="usrChip" style="display:none">
+      <button class="tab" onclick="menuUsr(event)">👤 <span id="usrNom"></span> ▾</button>
+      <div class="usr-menu" id="usrMenu">
+        <div class="who" id="usrWho"></div>
+        <button onclick="mostrarCambio(false)">Cambiar contraseña</button>
+        <button onclick="salir()">Salir</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<div class="filtros" id="filtros" style="display:none">
+  <div class="f"><label>Período</label>
+    <select id="fPer" onchange="cambiarPeriodo()">
+      <option value="12">Últimos 12 meses</option><option value="anio">Año actual</option><option value="anioAnt">Año anterior</option>
+      <option value="6">Últimos 6 meses</option><option value="todo">Todo el historial</option><option value="custom">Personalizado</option>
+    </select></div>
+  <div class="f fecha"><label>Desde</label><input type="date" id="fDesde" onchange="fPer.value='custom';render()"></div>
+  <div class="f fecha"><label>Hasta</label><input type="date" id="fHasta" onchange="fPer.value='custom';render()"></div>
+  <div class="f"><label>Conductor</label><select id="fCon" onchange="render()"></select></div>
+  <div class="f"><label>Unidad</label><select id="fUni" onchange="render()"></select></div>
+  <div class="f"><label>Punto de descarga</label><select id="fPun" onchange="render()"></select></div>
+  <div class="f"><label>Auditor</label><select id="fAud" onchange="render()"></select></div>
+  <div class="f" id="wRes"><label>Resultado</label><select id="fRes" onchange="render()"></select></div>
+  <div class="f" id="wBase"><label>Base</label>
+    <select id="fBase" onchange="render()"><option value="">Todas</option><option value="P">BD presencial (MoreApp)</option><option value="H">Histórico (base vieja)</option></select></div>
+  <button class="btn sec" onclick="limpiar()">Limpiar</button>
+</div>
+
+<main>
+  <!-- ============ PRESENCIALES / VIRTUALES (misma estructura) ============ -->
+  <section class="view on" id="vPres"></section>
+  <section class="view" id="vVirt"></section>
+
+  <!-- ============ USUARIOS ============ -->
+  <section class="view" id="vUsr">
+    <div class="card" style="margin-bottom:14px">
+      <h3>Alta de usuario</h3>
+      <div class="usr-form">
+        <div><label>Usuario</label><input id="nUsr" placeholder="ej. lsantillan" autocomplete="off"></div>
+        <div><label>Nombre y apellido</label><input id="nNom" placeholder="ej. Lorenzo Santillán"></div>
+        <div><label>Rol</label><select id="nRol"><option>Consulta</option><option>Seguridad</option></select></div>
+        <div><button class="btn" id="bCrear" onclick="crearUsr()">+ Dar de alta</button></div>
+      </div>
+      <div class="prov" id="provBox"></div>
+    </div>
+    <div class="card">
+      <h3>Usuarios <small>Las contraseñas se guardan cifradas con Argon2id: nadie (tampoco el administrador) puede verlas. Si alguien la olvida, generale una clave provisoria nueva.</small></h3>
+      <div class="tbl-wrap" id="tblUsr"><div class="empty">Cargando…</div></div>
+    </div>
+  </section>
+</main>
+
+<!-- detalle de auditoría -->
+<div class="modal" id="modal" onclick="if(event.target===this)cerrarModal()">
+  <div class="mbox"><div class="mhead"><div><h4 id="mTit"></h4><p id="mSub"></p></div><button onclick="cerrarModal()">×</button></div>
+  <div class="mbody" id="mBody"></div></div>
+</div>
+
+<div id="cargando">Cargando datos…</div>
+<div id="toast"></div>
+
+<!-- acceso -->
+<div id="login">
+  <form class="acc-box" onsubmit="event.preventDefault();ingresar()">
+    <span class="badge">GRIFF OIL</span>
+    <h2>Auditorías de Descarga</h2>
+    <p>Ingresá con tu usuario y contraseña</p>
+    <label>Usuario</label><input id="lUsr" autocomplete="username" autocapitalize="none" spellcheck="false">
+    <label>Contraseña</label><input id="lPas" type="password" autocomplete="current-password">
+    <div class="acc-err" id="lErr"></div>
+    <button class="btn" id="bLogin" type="submit">Ingresar</button>
+  </form>
+</div>
+<div id="clave">
+  <form class="acc-box" onsubmit="event.preventDefault();guardarClave()">
+    <span class="badge">GRIFF OIL</span>
+    <h2>Cambiar contraseña</h2>
+    <p id="cTxt">Elegí una contraseña nueva.</p>
+    <input id="cUsr" autocomplete="username" style="display:none">
+    <label>Contraseña actual</label><input id="cAct" type="password" autocomplete="current-password">
+    <label>Contraseña nueva</label><input id="cNue" type="password" autocomplete="new-password">
+    <label>Repetir contraseña nueva</label><input id="cRep" type="password" autocomplete="new-password">
+    <p style="margin:8px 0 0;font-size:12px">Mínimo 8 caracteres, con letras y números, sin incluir tu usuario.</p>
+    <div class="acc-err" id="cErr"></div>
+    <button class="btn" id="bClave" type="submit">Guardar</button>
+    <button class="btn sec" id="bCancelar" type="button" onclick="clave.classList.remove('on')" style="margin-top:8px">Cancelar</button>
+  </form>
+</div>
+
+<script>
+// ===================== CONFIGURACIÓN =====================
+const API_URL = 'https://script.google.com/macros/s/AKfycbwQSxinHN0FHbIrMBzgtbvQA1teAZKD9XYcslarPIZyJFO8SZ4JT6ugNjmfyap67gg9/exec';
+const SISTEMA = 'Auditorías de Descarga';
+
+// ===================== ESTADO =====================
+let DB = null;          // respuesta de 'datos'
+let VISTA = 'vPres';
+const ORD = { vPres: { k: 'n', d: -1 }, vVirt: { k: 'n', d: -1 } };   // orden tabla conductores
+const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const COL_RES = { 'OK': 'var(--G)', 'Con observaciones al conductor': 'var(--A)', 'Con observaciones al móvil': 'var(--O)', 'Sin dato': '#9ca3af' };
+
+// ===================== UTILIDADES =====================
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function mostrarToast(msg,tipo){ const t=$('toast'); t.textContent=msg; t.className='on '+(tipo==='err'?'err':''); clearTimeout(t._t); t._t=setTimeout(()=>t.className='',3800); }
+function fDMY(iso){ if(!iso) return ''; const [y,m,d]=iso.split('-'); return d+'/'+m+'/'+y; }
+function hDur(h){ if(h==null||isNaN(h)) return '—'; const m=Math.round(h*60); return Math.floor(m/60)+':'+('0'+(m%60)).slice(-2)+' h'; }
+function pct(a,b){ return b? Math.round(a/b*1000)/10 : 0; }
+function pTxt(v){ return (Math.round(v*10)/10).toLocaleString('es-AR')+'%'; }
+function hoyISO(){ const d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function isoMenosMeses(n){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-n+1); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-01'; }
+function mesLbl(ym){ const [y,m]=ym.split('-'); return MESES[+m-1]+' '+y.slice(2); }
+function diasDesde(iso){ return Math.floor((new Date(hoyISO())-new Date(iso))/86400000); }
+function titulo(s){ return s.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase()); }
+
+// ===================== NAVEGACIÓN =====================
+function goTo(v){
+  VISTA=v;
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));
+  document.querySelectorAll('.tab[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
+  $('filtros').style.display = v==='vUsr' ? 'none' : 'flex';
+  $('htit').textContent = SISTEMA + (v==='vPres'?' — Presenciales':v==='vVirt'?' — Cámaras (CCTV)':' — Usuarios');
+  $('wRes').style.display = v==='vPres' ? '' : 'none';
+  $('wBase').style.display = v==='vPres' && DB && DB.cfg.histHasta ? '' : 'none';
+  if(v==='vUsr') listarUsr(); else if(DB){ if($('fPer').value==='todo') cambiarPeriodo(true); llenarCombos(); render(); }
+  window.scrollTo(0,0);
+}
+
+// ===================== DATOS =====================
+async function cargarDatos(){
+  $('cargando').classList.add('on');
+  try{ DB = await apiGet({action:'datos'}); cambiarPeriodo(true); llenarCombos(); render(); }
+  catch(e){ if(!(e instanceof Silencio)) mostrarToast('No se pudieron cargar los datos: '+e.message,'err'); }
+  finally{ $('cargando').classList.remove('on'); }
+}
+function base(){ return VISTA==='vVirt' ? DB.virt : DB.pres; }
+function defs(){ return VISTA==='vVirt' ? DB.defV : DB.defP; }
+function objMes(){ return VISTA==='vVirt' ? DB.cfg.objVirt : DB.cfg.objPres; }
+
+function cambiarPeriodo(sinRender){
+  const p=$('fPer').value, hoy=hoyISO(), y=+hoy.slice(0,4);
+  if(p==='custom') return;
+  let d='', h=hoy;
+  if(p==='12') d=isoMenosMeses(12); else if(p==='6') d=isoMenosMeses(6);
+  else if(p==='anio') d=y+'-01-01'; else if(p==='anioAnt'){ d=(y-1)+'-01-01'; h=(y-1)+'-12-31'; }
+  else if(p==='todo'){ const L=DB?base():[]; d=L.length?L.reduce((m,x)=>x.f<m?x.f:m,'9999'):''; }
+  $('fDesde').value=d; $('fHasta').value=h;
+  if(!sinRender) render();
+}
+function opciones(sel, valores, todos){
+  const act=sel.value;
+  sel.innerHTML='<option value="">'+todos+'</option>'+valores.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('');
+  if(valores.indexOf(act)>=0) sel.value=act;
+}
+function llenarCombos(){
+  const L=base(), u=k=>[...new Set(L.map(x=>x[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+  opciones($('fCon'),u('con'),'Todos'); opciones($('fUni'),u('uni'),'Todas'); opciones($('fPun'),u('pun'),'Todos'); opciones($('fAud'),u('aud'),'Todos');
+  if(VISTA==='vPres') opciones($('fRes'),u('res'),'Todos');
+}
+function limpiar(){ ['fCon','fUni','fPun','fAud','fRes','fBase'].forEach(i=>$(i).value=''); $('fPer').value='12'; cambiarPeriodo(); }
+function filtrados(){
+  const d=$('fDesde').value, h=$('fHasta').value, c=$('fCon').value, un=$('fUni').value, p=$('fPun').value, a=$('fAud').value;
+  const r=VISTA==='vPres'?$('fRes').value:'', b=VISTA==='vPres'?$('fBase').value:'';
+  return base().filter(x=>(!d||x.f>=d)&&(!h||x.f<=h)&&(!c||x.con===c)&&(!un||x.uni===un)&&(!p||x.pun===p)&&(!a||x.aud===a)&&(!r||x.res===r)&&(!b||x.o===b));
+}
+
+// ===================== CÁLCULOS =====================
+/** Cumplimiento de ítems de una auditoría: conformes / evaluados (sin contar preguntas informativas ni "no aplica"). */
+function evalItems(x, D){ let s=0,n=0; for(let k=0;k<D.length;k++){ if(D[k].info) continue; const r=x.it[k]; if(r==='S') s++; else if(r==='N') n++; } return {s,n}; }
+function desvios(x,D){ return evalItems(x,D).n; }
+function interrumpida(x,D){ const k=D.findIndex(d=>d.inv); return k>=0 && x.it[k]==='N'; }
+
+// ===================== RENDER =====================
+function render(){
+  if(!DB || VISTA==='vUsr') return;
+  const V=VISTA, L=filtrados(), D=defs(), virt=V==='vVirt';
+  const el=$(V); $(V==='vPres'?'vVirt':'vPres').innerHTML='';   // evita IDs duplicados entre vistas
+  if(!L.length){ el.innerHTML='<div class="card"><div class="empty">No hay auditorías para los filtros seleccionados.</div></div>'; return; }
+
+  // --- KPIs ---
+  let sTot=0,nTot=0,conDesv=0,interr=0; L.forEach(x=>{ const e=evalItems(x,D); sTot+=e.s; nTot+=e.n; if(e.n) conDesv++; if(virt&&interrumpida(x,D)) interr++; });
+  const dur=L.filter(x=>x.dur!=null), durProm=dur.length?dur.reduce((a,x)=>a+x.dur,0)/dur.length:null;
+  const meses=serieMeses(L), mOk=meses.filter(m=>m.n>=objMes()).length;
+  const nCon=new Set(L.map(x=>x.con)).size, nPun=new Set(L.map(x=>x.pun).filter(Boolean)).size;
+  const cumpl=pct(sTot,sTot+nTot);
+  let k='';
+  k+=kpi('Auditorías realizadas',L.length,'en '+meses.length+' meses','');
+  k+=kpi('Meses con objetivo',mOk+' / '+meses.length,'objetivo: '+objMes()+' por mes', mOk===meses.length?'g':mOk/meses.length>=.75?'a':'r');
+  if(!virt){ const ok=L.filter(x=>x.res==='OK').length; k+=kpi('Resultado OK',pTxt(pct(ok,L.length)),ok+' de '+L.length+' auditorías','g'); }
+  else k+=kpi('Sin desvíos',pTxt(pct(L.length-conDesv,L.length)),(L.length-conDesv)+' de '+L.length+' auditorías','g');
+  k+=kpi('Cumplimiento de ítems',pTxt(cumpl),nTot+' ítems con desvío de '+(sTot+nTot),cumpl>=95?'g':cumpl>=90?'a':'r');
+  if(virt) k+=kpi('Descargas interrumpidas',interr,pTxt(pct(interr,L.length))+' de las auditadas','b');
+  k+=kpi('Duración promedio',hDur(durProm),virt?'según hora de llegada y salida':'banda esperada '+DB.cfg.banda.join(' – ').replace(/\./g,',')+' h','b');
+  k+=kpi('Conductores auditados',nCon,nPun+' puntos de descarga','');
+
+  let h='<div class="kpis">'+k+'</div><div class="grid">';
+  h+='<div class="card c12"><h3>Auditorías por mes <small>Barra verde = alcanzó el objetivo mensual</small></h3>'+graficoMeses(meses)+'</div>';
+  h+='<div class="card c5">'+(virt?tortaDesvios(L,conDesv):tortaResultado(L))+'</div>';
+  h+='<div class="card c7"><h3>Ítems con más desvíos <small>% de auditorías con "No" en ese ítem</small></h3>'+itemsDesvio(L,D)+'</div>';
+  h+='<div class="card c6"><h3>Puntos de descarga <small>clic para filtrar</small></h3>'+puntos(L)+'</div>';
+  h+='<div class="card c6"><h3>Duración promedio por lugar'+(virt?'':' <small><i style="display:inline-block;width:10px;height:10px;background:rgba(29,158,117,.3);border:1px solid var(--G);vertical-align:-1px"></i> banda esperada</small>')+'</h3>'+durLugar(L,virt)+'</div>';
+  h+='<div class="card c12"><h3>Auditorías por conductor <small>clic en el encabezado para ordenar · clic en la fila para filtrar</small></h3>'+tablaConductores(L,D)+'</div>';
+  h+='<div class="card c12" id="regCard"><h3><span>Registro de auditorías</span><span class="tools">'+
+     '<label><input type="checkbox" id="soloObs" onchange="renderRegistro()"> Solo con observaciones / desvíos</label>'+
+     '<input type="search" id="qReg" placeholder="Buscar en observaciones…" oninput="renderRegistro()">'+
+     '<button class="btn sec mini" onclick="exportarCSV()">⬇ Excel (CSV)</button></span></h3><div id="registro"></div></div>';
+  h+='</div><p class="muted" style="font-size:12px;margin-top:12px">Datos actualizados: '+esc(DB.generado)+(DB.cfg.histHasta&&!virt?' · Histórico (base vieja) incluido hasta el '+fDMY(DB.cfg.histHasta)+' (excluido)':'')+'</p>';
+  const q=$('qReg')?$('qReg').value:'', so=$('soloObs')?$('soloObs').checked:false;
+  el.innerHTML=h;
+  $('qReg').value=q; $('soloObs').checked=so;
+  renderRegistro();
+}
+function kpi(l,v,s,c){ return '<div class="kpi '+c+'"><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div><div class="s">'+esc(s)+'</div></div>'; }
+
+function serieMeses(L){
+  const d=$('fDesde').value||L[0].f, h=$('fHasta').value||L[L.length-1].f, c={};
+  L.forEach(x=>{ const m=x.f.slice(0,7); c[m]=(c[m]||0)+1; });
+  const out=[]; let y=+d.slice(0,4), m=+d.slice(5,7); const hy=+h.slice(0,4), hm=+h.slice(5,7);
+  while(y<hy||(y===hy&&m<=hm)){ const k=y+'-'+('0'+m).slice(-2); out.push({m:k,n:c[k]||0}); m++; if(m>12){m=1;y++;} if(out.length>400) break; }
+  return out;
+}
+function graficoMeses(S){
+  const obj=objMes(), max=Math.max(obj,...S.map(x=>x.n))*1.15, paso=S.length>36?3:S.length>18?2:1, minW=S.length*19;
+  let b='', l='';
+  S.forEach((x,i)=>{ b+='<div class="col" title="'+mesLbl(x.m)+': '+x.n+' auditorías"><div class="num">'+(x.n||'')+'</div><div class="bar'+(x.n>=obj?' ok':'')+'" style="height:'+(x.n/max*100)+'%"></div></div>';
+    l+='<div>'+(i%paso===0?mesLbl(x.m):'')+'</div>'; });
+  return '<div class="mes-wrap"><div style="min-width:'+minW+'px"><div class="mes">'+b+'<div class="obj" style="bottom:'+(obj/max*(100))+'%"><span>Objetivo '+obj+'</span></div></div><div class="mes-lbl">'+l+'</div></div></div>'+
+    '<div class="leyenda"><span><i style="background:var(--G)"></i>Cumple objetivo</span><span><i style="background:#4b5563"></i>Debajo del objetivo</span><span><i style="background:none;border-top:2px dashed var(--R);border-radius:0;height:0"></i>Objetivo mensual</span></div>';
+}
+function torta(partes,total,centro,sub){
+  let a=0; const seg=partes.filter(p=>p.n).map(p=>{ const d=p.n/total*360, s=p.c+' '+a+'deg '+(a+d)+'deg'; a+=d; return s; });
+  return '<div class="pie-row"><div class="pie" style="background:conic-gradient('+seg.join(',')+')"><b>'+esc(centro)+'<small>'+esc(sub)+'</small></b></div><div class="pie-leg">'+
+    partes.map(p=>'<div'+(p.f?' class="clic" style="cursor:pointer" onclick="'+p.f+'"':'')+'><i style="background:'+p.c+'"></i>'+esc(p.l)+'<span>'+p.n+' · '+pTxt(pct(p.n,total))+'</span></div>').join('')+'</div></div>';
+}
+function tortaResultado(L){
+  const c={}; L.forEach(x=>c[x.res]=(c[x.res]||0)+1);
+  const orden=['OK','Con observaciones al conductor','Con observaciones al móvil','Sin dato'].filter(r=>c[r]);
+  return '<h3>Resultado de auditoría <small>clic para filtrar</small></h3>'+torta(orden.map(r=>({l:r,n:c[r],c:COL_RES[r],f:"$('fRes').value='"+r+"';render()"})),L.length,L.length,'auditorías');
+}
+function tortaDesvios(L,conDesv){
+  return '<h3>Resultado de auditoría <small>según ítems con "No"</small></h3>'+torta([{l:'Sin desvíos',n:L.length-conDesv,c:'var(--G)'},{l:'Con 1 o más desvíos',n:conDesv,c:'var(--R)'}],L.length,L.length,'auditorías');
+}
+function itemsDesvio(L,D){
+  const r=D.map((d,k)=>{ if(d.info) return null; let n=0,ev=0; L.forEach(x=>{ const v=x.it[k]; if(v!=='-'){ev++; if(v==='N') n++;} }); return {d,k,n,ev}; }).filter(x=>x&&x.n).sort((a,b)=>b.n/b.ev-a.n/a.ev).slice(0,10);
+  if(!r.length) return '<div class="empty">Sin desvíos en el período 👌</div>';
+  const max=Math.max(...r.map(x=>x.n/x.ev));
+  return r.map(x=>{ const p=pct(x.n,x.ev); return '<div class="bar-item" title="'+esc(x.d.t)+'"><div class="t"><span>'+x.d.n+'. '+esc(x.d.t)+'</span><span>'+x.n+' · '+pTxt(p)+'</span></div><div class="bar-track"><div class="bar-fill" style="width:'+(x.n/x.ev/max*100)+'%;background:'+(p>=10?'var(--R)':p>=5?'var(--A)':'var(--N)')+'"></div></div></div>'; }).join('');
+}
+function puntos(L){
+  const c={}; L.forEach(x=>{ const p=x.pun||'(sin dato)'; c[p]=(c[p]||0)+1; });
+  const r=Object.entries(c).sort((a,b)=>b[1]-a[1]), max=r[0][1];
+  return '<div class="scroll" style="max-height:330px">'+r.map(([p,n])=>'<div class="bar-item clic" onclick="filtrarPor(\'fPun\',this.dataset.v)" data-v="'+esc(p)+'"><div class="t"><span>'+esc(p)+'</span><span>'+n+' · '+pTxt(pct(n,L.length))+'</span></div><div class="bar-track"><div class="bar-fill" style="width:'+(n/max*100)+'%;background:var(--B)"></div></div></div>').join('')+'</div>';
+}
+function durLugar(L,virt){
+  const c={}; L.forEach(x=>{ if(x.dur==null) return; const p=x.pun||'(sin dato)'; (c[p]=c[p]||[]).push(x.dur); });
+  const r=Object.entries(c).map(([p,a])=>({p,n:a.length,v:a.reduce((s,x)=>s+x,0)/a.length})).sort((a,b)=>b.v-a.v);
+  if(!r.length) return '<div class="empty">Sin datos de duración</div>';
+  const b=DB.cfg.banda, max=Math.max(b[1]*1.3,...r.map(x=>x.v));
+  const band=virt?'':'<div class="band" style="left:'+(b[0]/max*100)+'%;width:'+((b[1]-b[0])/max*100)+'%"></div>';
+  return '<div class="scroll" style="max-height:330px">'+r.map(x=>{ const col=virt?'var(--N)':x.v>b[1]?'var(--A)':x.v<b[0]?'var(--B)':'var(--G)';
+    return '<div class="bar-item" title="'+x.n+' auditorías con duración"><div class="t"><span>'+esc(x.p)+'</span><span>'+hDur(x.v)+'</span></div><div class="bar-track">'+band+'<div class="bar-fill" style="width:'+(x.v/max*100)+'%;background:'+col+';position:relative"></div></div></div>'; }).join('')+'</div>';
+}
+function filtrarPor(id,v){ $(id).value=v; render(); window.scrollTo({top:0,behavior:'smooth'}); }
+
+function tablaConductores(L,D){
+  const c={};
+  L.forEach(x=>{ const o=c[x.con]=c[x.con]||{con:x.con,n:0,ult:'',d:[],s:0,no:0,obs:0};
+    o.n++; if(x.f>o.ult) o.ult=x.f; if(x.dur!=null) o.d.push(x.dur); const e=evalItems(x,D); o.s+=e.s; o.no+=e.n;
+    if(VISTA==='vVirt' ? e.n>0 : (x.res!=='OK'&&x.res!=='Sin dato')) o.obs++; });
+  // última auditoría del conductor en toda la base (no solo en el período) para ver cobertura
+  const ultAll={}; base().forEach(x=>{ if(!ultAll[x.con]||x.f>ultAll[x.con]) ultAll[x.con]=x.f; });
+  let r=Object.values(c).map(o=>({...o,dp:o.d.length?o.d.reduce((a,b)=>a+b,0)/o.d.length:null,cu:pct(o.s,o.s+o.no),dias:diasDesde(ultAll[o.con])}));
+  const O=ORD[VISTA]; r.sort((a,b)=>{ const va=a[O.k], vb=b[O.k]; if(va==null) return 1; if(vb==null) return -1; return (typeof va==='string'?va.localeCompare(vb):va-vb)*O.d; });
+  const th=(k,t,n)=>'<th class="s'+(n?' n':'')+'" onclick="ordenar(\''+k+'\')">'+t+(O.k===k?(O.d>0?' ▲':' ▼'):'')+'</th>';
+  const lblObs=VISTA==='vVirt'?'Con desvíos':'Con observaciones';
+  const filas=r.map(o=>'<tr class="row" onclick="filtrarPor(\'fCon\',this.dataset.v)" data-v="'+esc(o.con)+'"><td>'+esc(o.con)+'</td><td class="n">'+o.n+'</td><td class="n">'+o.obs+'</td><td class="n">'+pTxt(o.cu)+'</td><td class="n">'+hDur(o.dp)+'</td><td class="n">'+fDMY(o.ult)+'</td><td class="n">'+semDias(o.dias)+'</td></tr>').join('');
+  const cards=r.map(o=>'<div class="mcard" onclick="filtrarPor(\'fCon\',this.dataset.v)" data-v="'+esc(o.con)+'"><div class="h"><span>'+esc(o.con)+'</span><span>'+o.n+'</span></div><div class="d">'+lblObs+': '+o.obs+' · Ítems: '+pTxt(o.cu)+' · Duración: '+hDur(o.dp)+'</div><div class="d">Última: '+fDMY(o.ult)+' · '+semDias(o.dias)+'</div></div>').join('');
+  return '<div class="tbl-desk tbl-wrap scroll"><table><thead><tr>'+th('con','Conductor')+th('n','Auditorías',1)+th('obs',lblObs,1)+th('cu','Cumpl. ítems',1)+th('dp','Duración prom.',1)+th('ult','Última en el período',1)+th('dias','Días desde la última auditoría',1)+'</tr></thead><tbody>'+filas+'</tbody></table></div><div class="cards-m scroll">'+cards+'</div>';
+}
+function semDias(d){ return '<span class="muted">'+d+' días</span>'; }
+function ordenar(k){ const O=ORD[VISTA]; if(O.k===k) O.d*=-1; else { O.k=k; O.d=k==='con'?1:-1; } render(); }
+
+function registroFiltrado(){
+  const D=defs(), q=($('qReg').value||'').toLowerCase(), so=$('soloObs').checked;
+  return filtrados().slice().reverse().filter(x=>{
+    if(so){ const tiene=(x.obs||x.com||desvios(x,D)>0||(x.res&&x.res!=='OK'&&x.res!=='Sin dato')); if(!tiene) return false; }
+    if(q){ const t=(x.obs+' '+x.com+' '+x.con+' '+x.pun+' '+x.uni).toLowerCase(); if(t.indexOf(q)<0) return false; }
+    return true; });
+}
+function pillRes(x,D){
+  if(VISTA==='vVirt'){ const n=desvios(x,D); return n?'<span class="pill r">'+n+' desvío'+(n>1?'s':'')+'</span>':'<span class="pill g">Sin desvíos</span>'; }
+  const c={'OK':'g','Con observaciones al conductor':'a','Con observaciones al móvil':'o'}[x.res]||'n';
+  return '<span class="pill '+c+'">'+esc(x.res==='Con observaciones al conductor'?'Obs. conductor':x.res==='Con observaciones al móvil'?'Obs. móvil':x.res)+'</span>';
+}
+function renderRegistro(){
+  const D=defs(), L=registroFiltrado(), LIM=300, R=L.slice(0,LIM);
+  if(!L.length){ $('registro').innerHTML='<div class="empty">Sin registros</div>'; return; }
+  const filas=R.map(x=>{ const t=[x.obs,x.com].filter(Boolean).join(' · ');
+    return '<tr class="row" onclick="detalle(\''+x.id+'\')"><td class="n">'+fDMY(x.f)+'</td><td>'+esc(x.con)+'</td><td>'+esc(x.uni)+'</td><td>'+esc(x.pun)+'</td><td>'+esc(x.aud)+'</td><td class="n">'+hDur(x.dur)+'</td><td>'+pillRes(x,D)+'</td><td class="obs">'+(t?esc(t):'<span class="muted">—</span>')+'</td></tr>'; }).join('');
+  const cards=R.map(x=>{ const t=[x.obs,x.com].filter(Boolean).join(' · ');
+    return '<div class="mcard" onclick="detalle(\''+x.id+'\')"><div class="h"><span>'+fDMY(x.f)+' · '+esc(x.con)+'</span>'+pillRes(x,D)+'</div><div class="d">'+esc(x.uni)+' · '+esc(x.pun)+' · '+hDur(x.dur)+'</div>'+(t?'<div class="d" style="color:#374151">'+esc(t)+'</div>':'')+'</div>'; }).join('');
+  $('registro').innerHTML='<div class="tbl-desk tbl-wrap scroll"><table><thead><tr><th class="n">Fecha</th><th>Conductor</th><th>Unidad</th><th>Punto de descarga</th><th>Auditor</th><th class="n">Duración</th><th>Resultado</th><th>Observaciones / comentarios</th></tr></thead><tbody>'+filas+'</tbody></table></div><div class="cards-m scroll">'+cards+'</div>'+
+    '<p class="muted" style="font-size:12px;margin-top:6px">'+L.length+' registros'+(L.length>LIM?' (se muestran los '+LIM+' más recientes; el Excel incluye todos)':'')+' · clic en una fila para ver el checklist completo</p>';
+}
+
+function detalle(id){
+  const x=base().find(r=>r.id===id); if(!x) return; const D=defs(), virt=VISTA==='vVirt';
+  $('mTit').textContent=fDMY(x.f)+' · '+x.con;
+  $('mSub').textContent=(virt?'Auditoría por cámaras (CCTV)':'Auditoría presencial'+(x.o==='H'?' · base histórica':''))+' · '+x.pun;
+  const e=evalItems(x,D);
+  let h='<div class="dgrid"><div><span class="k">Unidad</span>'+esc(x.uni||'—')+'</div><div><span class="k">Punto de descarga</span>'+esc(x.pun||'—')+'</div><div><span class="k">Auditor</span>'+esc(x.aud||'—')+'</div>'+
+    '<div><span class="k">'+(virt?'Llegada / salida':'Inicio / fin')+'</span>'+esc((x.hi||'—')+' / '+(x.hf||'—'))+'</div><div><span class="k">Duración</span>'+hDur(x.dur)+'</div>'+
+    '<div><span class="k">Resultado</span>'+pillRes(x,D)+'</div><div><span class="k">Cumplimiento de ítems</span>'+e.s+' / '+(e.s+e.n)+' ('+pTxt(pct(e.s,e.s+e.n))+')</div>'+(x.ubi?'<div style="grid-column:1/-1"><span class="k">Ubicación</span>'+esc(x.ubi)+'</div>':'')+'</div>';
+  if(x.obs) h+='<div class="nota"><b>Observaciones:</b> '+esc(x.obs)+'</div>';
+  if(x.com) h+='<div class="nota"><b>Comentarios:</b> '+esc(x.com)+'</div>';
+  if(x.acc&&(x.acc[0]||x.acc[1]||x.acc[2])) h+='<div class="nota" style="border-left-color:var(--B);background:#eaf3fc"><b>Acciones en el momento:</b> '+[x.acc[0]?'se le indicaron las observaciones al conductor':'',x.acc[1]?'se capacitó en procedimiento de descarga':'',x.acc[2]?'se capacitó en control diario de la unidad':''].filter(Boolean).join(' · ')+'</div>';
+  h+='<h3 style="font-size:13px;text-transform:uppercase;margin:12px 0 4px">Checklist</h3><div class="chk-list">'+D.map((d,k)=>{
+    const v=x.it[k]; let p;
+    if(d.inv) p=v==='N'?'<span class="pill b">Interrumpida</span>':v==='S'?'<span class="pill g">No</span>':'<span class="pill n">—</span>';
+    else if(d.info) p='<span class="pill n">'+esc((x.inf&&x.inf[k])||'—')+'</span>';
+    else p=v==='S'?'<span class="pill g">Sí</span>':v==='N'?'<span class="pill r">No</span>':'<span class="pill n">N/A</span>';
+    return '<div><b>'+d.n+'</b><span class="q">'+esc(d.t)+'</span>'+p+'</div>'; }).join('')+'</div>';
+  $('mBody').innerHTML=h; $('modal').classList.add('on');
+}
+function cerrarModal(){ $('modal').classList.remove('on'); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') cerrarModal(); });
+
+function exportarCSV(){
+  const D=defs(), L=registroFiltrado(), virt=VISTA==='vVirt';
+  const cab=['Fecha','Conductor','Unidad','Punto de descarga','Auditor',virt?'Hora llegada':'Hora inicio',virt?'Hora salida':'Hora fin','Duración (h)',virt?'Desvíos':'Resultado','Cumplimiento ítems %','Observaciones','Comentarios'].concat(D.map(d=>d.n+'. '+d.t));
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const filas=L.map(x=>{ const e=evalItems(x,D); return [fDMY(x.f),x.con,x.uni,x.pun,x.aud,x.hi,x.hf,x.dur==null?'':String(x.dur).replace('.',','),virt?e.n:x.res,String(pct(e.s,e.s+e.n)).replace('.',','),x.obs||'',x.com||'']
+    .concat(D.map((d,k)=>d.info&&!d.inv?((x.inf&&x.inf[k])||''):({S:d.inv?'NO':'SI',N:d.inv?'SI':'NO','-':'N/A'}[x.it[k]]))); });
+  const csv='﻿'+[cab].concat(filas).map(f=>f.map(q).join(';')).join('\r\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='Auditorias_descarga_'+(virt?'CCTV':'presenciales')+'_'+hoyISO()+'.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+// ===================== ACCESO (estándar Griffouliere) =====================
+const SES={token:'',user:null};
+try{ SES.token=localStorage.getItem('auditdesc_token')||''; }catch(_){}
+function guardarToken(t){ SES.token=t||''; try{ t?localStorage.setItem('auditdesc_token',t):localStorage.removeItem('auditdesc_token'); }catch(_){} }
+function sesionCaida(j){ if(j&&j.auth){ guardarToken(''); mostrarLogin(j.error); return true; } if(j&&j.cambiar){ mostrarCambio(true); return true; } return false; }
+class Silencio extends Error{}
+async function apiGet(params){
+  const j=await fetch(API_URL.trim()+'?'+new URLSearchParams({...params,token:SES.token})).then(r=>r.json());
+  if(sesionCaida(j)) throw new Silencio(''); if(!j.ok) throw new Error(j.error||'Error del servidor'); return j;
+}
+async function apiPost(obj){ // sin headers: text/plain, no hay preflight CORS
+  const j=await fetch(API_URL.trim(),{method:'POST',body:JSON.stringify({...obj,token:SES.token})}).then(r=>r.json());
+  if(j&&j.auth&&obj.action!=='login'){ guardarToken(''); mostrarLogin(j.error); throw new Silencio(''); }
+  if(!j.ok) throw new Error(j.error||'Error del servidor'); return j;
+}
+function mostrarLogin(msg){ $('login').classList.add('on'); $('clave').classList.remove('on'); $('lErr').textContent=msg||''; $('tabs').style.display='none'; $('filtros').style.display='none'; setTimeout(()=>$('lUsr').focus(),50); }
+async function ingresar(){
+  const u=$('lUsr').value.trim(), p=$('lPas').value, b=$('bLogin');
+  if(!u||!p){ $('lErr').textContent='Completá usuario y contraseña'; return; }
+  b.disabled=true; b.textContent='Verificando…'; $('lErr').textContent='';
+  try{ const j=await apiPost({action:'login',usuario:u,clave:p}); guardarToken(j.token); $('lPas').value=''; entrar(j.user); }
+  catch(e){ if(!(e instanceof Silencio)) $('lErr').textContent=e.message; }
+  finally{ b.disabled=false; b.textContent='Ingresar'; }
+}
+function entrar(user){
+  SES.user=user; $('login').classList.remove('on');
+  $('tabs').style.display='flex'; $('usrChip').style.display='block';
+  $('usrNom').textContent=(user.nombre||user.usuario).split(' ')[0];
+  $('usrWho').innerHTML='<b>'+esc(user.nombre)+'</b><span>'+esc(user.usuario)+' · '+esc(user.rol)+'</span>';
+  $('tabUsr').style.display=user.rol==='Administrador'?'':'none';
+  if(user.cambiar) return mostrarCambio(true);
+  goTo(VISTA==='vUsr'&&user.rol!=='Administrador'?'vPres':VISTA);
+  if(!DB) cargarDatos();
+}
+function mostrarCambio(obligatorio){
+  $('usrMenu').classList.remove('on');
+  $('cUsr').value=SES.user?SES.user.usuario:''; ['cAct','cNue','cRep'].forEach(i=>$(i).value=''); $('cErr').textContent='';
+  $('cTxt').textContent=obligatorio?'Estás usando una contraseña provisoria: elegí una nueva para continuar.':'Elegí una contraseña nueva.';
+  $('bCancelar').style.display=obligatorio?'none':''; $('clave').classList.add('on'); setTimeout(()=>$('cAct').focus(),50);
+}
+async function guardarClave(){
+  const a=$('cAct').value, n=$('cNue').value, r=$('cRep').value, b=$('bClave');
+  if(!a||!n){ $('cErr').textContent='Completá los campos'; return; } if(n!==r){ $('cErr').textContent='Las contraseñas nuevas no coinciden'; return; }
+  b.disabled=true; b.textContent='Guardando…'; $('cErr').textContent='';
+  try{ const j=await apiPost({action:'cambiarClave',actual:a,nueva:n}); guardarToken(j.token); $('clave').classList.remove('on'); mostrarToast('Contraseña actualizada','ok'); entrar(j.user); }
+  catch(e){ if(!(e instanceof Silencio)) $('cErr').textContent=e.message; }
+  finally{ b.disabled=false; b.textContent='Guardar'; }
+}
+function menuUsr(e){ e.stopPropagation(); $('usrMenu').classList.toggle('on'); }
+document.addEventListener('click',()=>$('usrMenu').classList.remove('on'));
+async function salir(){
+  try{ await apiGet({action:'salir'}); }catch(_){}
+  guardarToken(''); SES.user=null; DB=null; $('vPres').innerHTML=''; $('vVirt').innerHTML=''; $('usrChip').style.display='none'; mostrarLogin('');
+}
+// --- gestión de usuarios (solo Administrador) ---
+let USR=[];
+async function listarUsr(){ try{ const j=await apiGet({action:'usrListar'}); USR=j.items; renderUsr(); }catch(e){ if(!(e instanceof Silencio)) mostrarToast(e.message,'err'); } }
+function renderUsr(){
+  const yo=SES.user?SES.user.usuario.toLowerCase():'';
+  const rolSel=(u,dis)=>'<select data-k="rol"'+(dis?' disabled':'')+'>'+['Administrador','Seguridad','Consulta'].filter(r=>r!=='Administrador'||u.rol==='Administrador').map(r=>'<option'+(r===u.rol?' selected':'')+'>'+r+'</option>').join('')+'</select>';
+  const filas=USR.map(u=>{ const esYo=u.usuario.toLowerCase()===yo, tags=[];
+    tags.push(u.activo?'<span class="tag g">Activo</span>':'<span class="tag">Inactivo</span>');
+    if(u.bloqueado) tags.push('<span class="tag r">Bloqueado</span>'); if(!u.tieneClave) tags.push('<span class="tag r">Sin contraseña</span>'); else if(u.cambiar) tags.push('<span class="tag a">Clave provisoria</span>');
+    return '<tr data-u="'+esc(u.usuario)+'"><td><b>'+esc(u.usuario)+'</b></td><td><input data-k="nombre" value="'+esc(u.nombre)+'" style="min-width:150px"></td><td>'+rolSel(u,esYo)+'</td>'+
+      '<td style="text-align:center"><input type="checkbox" data-k="activo"'+(u.activo?' checked':'')+(esYo?' disabled':'')+'></td><td>'+tags.join(' ')+'</td><td class="muted">'+esc(u.ultimo||'—')+'</td><td class="muted">'+esc(u.altaPor||'')+'<br>'+esc(u.fechaAlta||'')+'</td>'+
+      '<td style="white-space:nowrap"><button class="btn mini" onclick="editarUsr(this)">Guardar</button> <button class="btn sec mini" onclick="claveUsr(this)">'+(u.tieneClave?'Nueva clave provisoria':'Generar clave')+'</button></td></tr>'; }).join('');
+  $('tblUsr').innerHTML=USR.length?'<table><thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Activo</th><th>Estado</th><th>Último ingreso</th><th>Alta</th><th></th></tr></thead><tbody>'+filas+'</tbody></table>':'<div class="empty">Sin usuarios</div>';
+}
+function mostrarProv(usuario,prov){
+  const b=$('provBox'); b.style.display='block';
+  b.innerHTML='Contraseña provisoria de <b>'+esc(usuario)+'</b> (se muestra una sola vez; al ingresar le va a pedir cambiarla):<br><code id="provCod">'+esc(prov)+'</code><button class="btn sec mini" onclick="navigator.clipboard.writeText($(\'provCod\').textContent).then(()=>mostrarToast(\'Copiada\',\'ok\'))">Copiar</button>';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+async function crearUsr(){
+  const b=$('bCrear'); b.disabled=true;
+  try{ const j=await apiPost({action:'usrCrear',usuario:$('nUsr').value.trim().toLowerCase(),nombre:$('nNom').value.trim(),rol:$('nRol').value,valida:false});
+    mostrarProv(j.usuario,j.provisoria); $('nUsr').value=''; $('nNom').value=''; listarUsr(); }
+  catch(e){ if(!(e instanceof Silencio)) mostrarToast(e.message,'err'); } finally{ b.disabled=false; }
+}
+async function editarUsr(btn){
+  const tr=btn.closest('tr'), g=k=>tr.querySelector('[data-k="'+k+'"]'), u=USR.find(x=>x.usuario===tr.dataset.u);
+  btn.disabled=true;
+  try{ const j=await apiPost({action:'usrEditar',usuario:tr.dataset.u,nombre:g('nombre').value.trim(),rol:g('rol').value,valida:u?u.valida:false,activo:g('activo').checked,desbloquear:true});
+    USR=j.items; renderUsr(); mostrarToast('Usuario actualizado','ok'); }
+  catch(e){ if(!(e instanceof Silencio)) mostrarToast(e.message,'err'); btn.disabled=false; }
+}
+async function claveUsr(btn){
+  const tr=btn.closest('tr'); btn.disabled=true;
+  try{ const j=await apiPost({action:'usrClave',usuario:tr.dataset.u}); mostrarProv(j.usuario,j.provisoria); listarUsr(); }
+  catch(e){ if(!(e instanceof Silencio)) mostrarToast(e.message,'err'); btn.disabled=false; }
+}
+
+// ===================== INIT =====================
+(async()=>{
+  if(!SES.token) return mostrarLogin('');
+  try{ const j=await apiGet({action:'yo'}); entrar(j.user); }
+  catch(e){ if(!(e instanceof Silencio)) mostrarLogin('No se pudo verificar la sesión: '+e.message); }
+})();
+</script>
+</body>
+</html>
