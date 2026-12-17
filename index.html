@@ -79,6 +79,16 @@ main{max-width:1400px;margin:0 auto;padding:16px}
 .bar-fill{height:100%;border-radius:5px;background:var(--N)}
 .band{position:absolute;top:-3px;bottom:-3px;background:rgba(29,158,117,.18);border-left:2px solid var(--G);border-right:2px solid var(--G)}
 .clic{cursor:pointer}.clic:hover .t span:first-child{color:var(--R);text-decoration:underline}
+.dim{opacity:.32}.dim:hover{opacity:.7}
+.bar-item.sel .t span:first-child{color:var(--R);font-weight:700}
+.clic-bar{cursor:pointer}.clic-bar:hover .bar{filter:brightness(1.25)}
+.mes .col.sel .bar{outline:2px solid var(--R);outline-offset:1px}
+.pie-leg .leg{cursor:pointer;border-radius:3px;padding-left:4px}.pie-leg .leg:hover{background:var(--BG)}.pie-leg .leg.sel{background:#fbe9e9;font-weight:700}
+tr.row.sel td{background:#fbe9e9!important;font-weight:700}tr.row.dim{opacity:.45}
+.mcard.sel{border-color:var(--R);background:#fbe9e9}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;border:1px solid var(--BO);border-left:3px solid var(--R);border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--BG);border:1px solid var(--BO);border-radius:14px;padding:3px 4px 3px 10px}
+.chip button{border:0;background:var(--N);color:#fff;border-radius:50%;width:18px;height:18px;line-height:16px;font-size:13px;padding:0}
 /* tablas */
 .tbl-wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px}
@@ -167,8 +177,8 @@ td.n,th.n{text-align:right;white-space:nowrap}
       <option value="12">Últimos 12 meses</option><option value="anio">Año actual</option><option value="anioAnt">Año anterior</option>
       <option value="6">Últimos 6 meses</option><option value="todo">Todo (desde 2025)</option><option value="custom">Personalizado</option>
     </select></div>
-  <div class="f fecha"><label>Desde</label><input type="date" id="fDesde" onchange="fPer.value='custom';render()"></div>
-  <div class="f fecha"><label>Hasta</label><input type="date" id="fHasta" onchange="fPer.value='custom';render()"></div>
+  <div class="f fecha"><label>Desde</label><input type="date" id="fDesde" onchange="fPer.value='custom';SEL.mes='';render()"></div>
+  <div class="f fecha"><label>Hasta</label><input type="date" id="fHasta" onchange="fPer.value='custom';SEL.mes='';render()"></div>
   <div class="f"><label>Conductor</label><select id="fCon" onchange="render()"></select></div>
   <div class="f"><label>Unidad</label><select id="fUni" onchange="render()"></select></div>
   <div class="f"><label>Punto de descarga</label><select id="fPun" onchange="render()"></select></div>
@@ -250,6 +260,7 @@ const SISTEMA = 'Auditorías de Descarga';
 // ===================== ESTADO =====================
 let DB = null;          // respuesta de 'datos'
 let VISTA = 'vPres';
+const SEL = { mes: '', item: -1 };   // selecciones hechas tocando los gráficos (mes / ítem con "No")
 const ORD = { vPres: { k: 'n', d: -1 }, vVirt: { k: 'n', d: -1 } };   // orden tabla conductores
 const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const COL_RES = { 'OK': 'var(--G)', 'Con observaciones al conductor': 'var(--A)', 'Con observaciones al móvil': 'var(--O)', 'Sin dato': '#9ca3af' };
@@ -270,6 +281,7 @@ function titulo(s){ return s.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase(
 
 // ===================== NAVEGACIÓN =====================
 function goTo(v){
+  if(v!==VISTA){ SEL.mes=''; SEL.item=-1; }
   VISTA=v;
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));
   document.querySelectorAll('.tab[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
@@ -295,7 +307,7 @@ function objMes(){ return VISTA==='vVirt' ? DB.cfg.objVirt : DB.cfg.objPres; }
 
 function cambiarPeriodo(sinRender){
   const p=$('fPer').value, hoy=hoyISO(), y=+hoy.slice(0,4);
-  if(p==='custom') return;
+  if(p==='custom') return; SEL.mes='';
   let d='', h=hoy;
   if(p==='12') d=isoMenosMeses(12); else if(p==='6') d=isoMenosMeses(6);
   else if(p==='anio') d=y+'-01-01'; else if(p==='anioAnt'){ d=(y-1)+'-01-01'; h=(y-1)+'-12-31'; }
@@ -313,11 +325,15 @@ function llenarCombos(){
   opciones($('fCon'),u('con'),'Todos'); opciones($('fUni'),u('uni'),'Todas'); opciones($('fPun'),u('pun'),'Todos'); opciones($('fAud'),u('aud'),'Todos');
   if(VISTA==='vPres') opciones($('fRes'),u('res'),'Todos');
 }
-function limpiar(){ ['fCon','fUni','fPun','fAud','fRes','fBase','fDesv'].forEach(i=>$(i).value=''); $('fPer').value='12'; cambiarPeriodo(); }
-function filtrados(){
+function limpiar(){ ['fCon','fUni','fPun','fAud','fRes','fBase','fDesv'].forEach(i=>$(i).value=''); SEL.mes=''; SEL.item=-1; $('fPer').value='12'; cambiarPeriodo(); }
+/** Auditorías con los filtros aplicados. excl = dimensión que NO se filtra (la del gráfico que se está dibujando). */
+function filtrados(excl){
   const d=$('fDesde').value, h=$('fHasta').value, c=$('fCon').value, un=$('fUni').value, p=$('fPun').value, a=$('fAud').value;
   const r=VISTA==='vPres'?$('fRes').value:'', b=VISTA==='vPres'?$('fBase').value:'', dv=VISTA==='vVirt'?$('fDesv').value:'', D=defs();
-  return base().filter(x=>(!dv||(dv==='con')===(desvios(x,D)>0))&&(!d||x.f>=d)&&(!h||x.f<=h)&&(!c||x.con===c)&&(!un||x.uni===un)&&(!p||x.pun===p)&&(!a||x.aud===a)&&(!r||x.res===r)&&(!b||x.o===b));
+  const m=SEL.mes, it=SEL.item;
+  return base().filter(x=>(!d||x.f>=d)&&(!h||x.f<=h)&&(excl==='con'||!c||x.con===c)&&(!un||x.uni===un)&&(excl==='pun'||!p||x.pun===p)&&(!a||x.aud===a)
+    &&(excl==='res'||!r||x.res===r)&&(!b||x.o===b)&&(excl==='desv'||!dv||(dv==='con')===(desvios(x,D)>0))
+    &&(excl==='mes'||!m||x.f.slice(0,7)===m)&&(excl==='item'||it<0||x.it[it]==='N'));
 }
 
 // ===================== CÁLCULOS =====================
@@ -331,16 +347,17 @@ function render(){
   if(!DB || VISTA==='vUsr') return;
   const V=VISTA, L=filtrados(), D=defs(), virt=V==='vVirt';
   const el=$(V); $(V==='vPres'?'vVirt':'vPres').innerHTML='';   // evita IDs duplicados entre vistas
-  if(!L.length){ el.innerHTML='<div class="card"><div class="empty">No hay auditorías para los filtros seleccionados.</div></div>'; return; }
+  const sc=window.scrollY;
+  if(!L.length){ el.innerHTML=chips()+'<div class="card"><div class="empty">No hay auditorías para los filtros seleccionados.</div></div>'; return; }
 
-  // --- KPIs ---
+  // --- KPIs (todos los filtros aplicados) ---
   let sTot=0,nTot=0,conDesv=0,interr=0; L.forEach(x=>{ const e=evalItems(x,D); sTot+=e.s; nTot+=e.n; if(e.n) conDesv++; if(virt&&interrumpida(x,D)) interr++; });
   const dur=L.filter(x=>x.dur!=null), durProm=dur.length?dur.reduce((a,x)=>a+x.dur,0)/dur.length:null;
-  const meses=serieMeses(L), mOk=meses.filter(m=>m.n>=objMes()).length;
+  const Lm=filtrados('mes'), meses=serieMeses(Lm.length?Lm:L), mOk=meses.filter(m=>m.n>=objMes()).length;
   const nCon=new Set(L.map(x=>x.con)).size, nPun=new Set(L.map(x=>x.pun).filter(Boolean)).size;
   const cumpl=pct(sTot,sTot+nTot);
   let k='';
-  k+=kpi('Auditorías realizadas',L.length,'en '+meses.length+' meses','');
+  k+=kpi('Auditorías realizadas',L.length,SEL.mes?'en '+mesLbl(SEL.mes):'en '+meses.length+' meses','');
   k+=kpi('Meses con objetivo',mOk+' / '+meses.length,'objetivo: '+objMes()+' por mes', mOk===meses.length?'g':mOk/meses.length>=.75?'a':'r');
   if(!virt){ const ok=L.filter(x=>x.res==='OK').length; k+=kpi('Resultado OK',pTxt(pct(ok,L.length)),ok+' de '+L.length+' auditorías','g'); }
   else k+=kpi('Sin desvíos',pTxt(pct(L.length-conDesv,L.length)),(L.length-conDesv)+' de '+L.length+' auditorías','g');
@@ -349,13 +366,15 @@ function render(){
   k+=kpi('Duración promedio',hDur(durProm),virt?'según hora de llegada y salida':'banda esperada '+DB.cfg.banda.join(' – ').replace(/\./g,',')+' h','b');
   k+=kpi('Conductores auditados',nCon,nPun+' puntos de descarga','');
 
-  let h='<div class="kpis">'+k+'</div><div class="grid">';
-  h+='<div class="card c12"><h3>Auditorías por mes <small>'+(virt?'por fecha de auditoría · ':'')+'barra verde = alcanzó el objetivo mensual</small></h3>'+graficoMeses(meses)+'</div>';
-  h+='<div class="card c5">'+(virt?tortaDesvios(L,conDesv):tortaResultado(L))+'</div>';
-  h+='<div class="card c7"><h3>Ítems con más desvíos <small>% de auditorías con "No" en ese ítem</small></h3>'+itemsDesvio(L,D)+'</div>';
-  h+='<div class="card c6"><h3>Puntos de descarga <small>clic para filtrar</small></h3>'+puntos(L)+'</div>';
-  h+='<div class="card c6"><h3>Duración promedio por lugar'+(virt?'':' <small><i style="display:inline-block;width:10px;height:10px;background:rgba(29,158,117,.3);border:1px solid var(--G);vertical-align:-1px"></i> banda esperada</small>')+'</h3>'+durLugar(L,virt)+'</div>';
-  h+='<div class="card c12"><h3>Auditorías por conductor <small>clic en el encabezado para ordenar · clic en la fila para filtrar</small></h3>'+tablaConductores(L,D)+'</div>';
+  // Cada gráfico se calcula con todos los filtros MENOS el suyo (como Looker): así se ve qué está seleccionado y se puede cambiar o sacar.
+  const T=' <small>tocá para filtrar · tocá de nuevo para sacar</small>';
+  let h=chips()+'<div class="kpis">'+k+'</div><div class="grid">';
+  h+='<div class="card c12"><h3>Auditorías por mes <small>'+(virt?'por fecha de auditoría · ':'')+'barra verde = alcanzó el objetivo · tocá un mes para filtrar</small></h3>'+graficoMeses(meses)+'</div>';
+  h+='<div class="card c5">'+(virt?tortaDesvios(filtrados('desv'),D):tortaResultado(filtrados('res')))+'</div>';
+  h+='<div class="card c7"><h3>Ítems con más desvíos <small>% de auditorías con "No" · tocá un ítem para ver esas auditorías</small></h3>'+itemsDesvio(filtrados('item'),D)+'</div>';
+  h+='<div class="card c6"><h3>Puntos de descarga'+T+'</h3>'+puntos(filtrados('pun'))+'</div>';
+  h+='<div class="card c6"><h3>Duración promedio por lugar'+(virt?T:' <small><i style="display:inline-block;width:10px;height:10px;background:rgba(29,158,117,.3);border:1px solid var(--G);vertical-align:-1px"></i> banda esperada · tocá para filtrar</small>')+'</h3>'+durLugar(filtrados('pun'),virt)+'</div>';
+  h+='<div class="card c12"><h3>Auditorías por conductor <small>tocá el encabezado para ordenar · tocá la fila para filtrar</small></h3>'+tablaConductores(filtrados('con'),D)+'</div>';
   h+='<div class="card c12" id="regCard"><h3><span>Registro de auditorías</span><span class="tools">'+
      '<label><input type="checkbox" id="soloObs" onchange="renderRegistro()"> Solo con observaciones / desvíos</label>'+
      '<input type="search" id="qReg" placeholder="Buscar en observaciones…" oninput="renderRegistro()">'+
@@ -365,8 +384,29 @@ function render(){
   el.innerHTML=h;
   $('qReg').value=q; $('soloObs').checked=so;
   renderRegistro();
+  window.scrollTo(0,sc);   // tocar un gráfico no te mueve de lugar
 }
 function kpi(l,v,s,c){ return '<div class="kpi '+c+'"><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div><div class="s">'+esc(s)+'</div></div>'; }
+
+// ---------- filtros cruzados (selección desde los gráficos) ----------
+/** Activa o saca un filtro de los desplegables (si ya estaba ese valor, lo saca). */
+function sel(id,v){ const s=$(id); if(!v||v==='(sin dato)') return; s.value = s.value===v ? '' : v; if(s.value!=='' && s.value!==v) s.value=''; render(); }
+function selMes(m){ SEL.mes = SEL.mes===m ? '' : m; render(); }
+function selItem(k){ SEL.item = SEL.item===k ? -1 : k; render(); }
+function selD(el){ return el.dataset.v; }
+/** Barra de filtros activos con una × para sacar cada uno. */
+function chips(){
+  const a=[], add=(l,v,f)=>a.push('<span class="chip">'+esc(l)+': <b>'+esc(v)+'</b><button title="Sacar filtro" onclick="'+f+'">×</button></span>');
+  [['fCon','Conductor'],['fUni','Unidad'],['fPun','Punto de descarga'],['fAud','Auditor']].forEach(([id,l])=>{ if($(id).value) add(l,$(id).value,"$('"+id+"').value='';render()"); });
+  if(VISTA==='vPres'&&$('fRes').value) add('Resultado',$('fRes').value,"$('fRes').value='';render()");
+  if(VISTA==='vPres'&&$('fBase').value) add('Base',$('fBase').selectedOptions[0].text,"$('fBase').value='';render()");
+  if(VISTA==='vVirt'&&$('fDesv').value) add('Desvíos',$('fDesv').selectedOptions[0].text,"$('fDesv').value='';render()");
+  if(SEL.mes) add('Mes',mesLbl(SEL.mes),"SEL.mes='';render()");
+  if(SEL.item>=0){ const d=defs()[SEL.item]; add('Ítem con "No"',d.n+'. '+(d.t.length>60?d.t.slice(0,60)+'…':d.t),"SEL.item=-1;render()"); }
+  if(!a.length) return '';
+  return '<div class="chips"><span class="muted">Filtros activos:</span>'+a.join('')+'<button class="btn sec mini" onclick="limpiarSel()">Sacar todos</button></div>';
+}
+function limpiarSel(){ ['fCon','fUni','fPun','fAud','fRes','fBase','fDesv'].forEach(i=>$(i).value=''); SEL.mes=''; SEL.item=-1; render(); }
 
 function serieMeses(L){
   const d=$('fDesde').value||L[0].f, h=$('fHasta').value||L[L.length-1].f, c={};
@@ -378,48 +418,53 @@ function serieMeses(L){
 function graficoMeses(S){
   const obj=objMes(), max=Math.max(obj,...S.map(x=>x.n))*1.15, paso=S.length>36?3:S.length>18?2:1, minW=S.length*19;
   let b='', l='';
-  S.forEach((x,i)=>{ b+='<div class="col" title="'+mesLbl(x.m)+': '+x.n+' auditorías"><div class="num">'+(x.n||'')+'</div><div class="bar'+(x.n>=obj?' ok':'')+'" style="height:'+(x.n/max*100)+'%"></div></div>';
-    l+='<div>'+(i%paso===0?mesLbl(x.m):'')+'</div>'; });
+  S.forEach((x,i)=>{ const cl=SEL.mes?(SEL.mes===x.m?' sel':' dim'):'';
+    b+='<div class="col clic-bar'+cl+'" title="'+mesLbl(x.m)+': '+x.n+' auditorías" onclick="selMes(\''+x.m+'\')"><div class="num">'+(x.n||'')+'</div><div class="bar'+(x.n>=obj?' ok':'')+'" style="height:'+(x.n/max*100)+'%"></div></div>';
+    l+='<div'+(SEL.mes===x.m?' style="color:var(--R);font-weight:700"':'')+'>'+(i%paso===0||SEL.mes===x.m?mesLbl(x.m):'')+'</div>'; });
   return '<div class="mes-wrap"><div style="min-width:'+minW+'px"><div class="mes">'+b+'<div class="obj" style="bottom:'+(obj/max*(100))+'%"><span>Objetivo '+obj+'</span></div></div><div class="mes-lbl">'+l+'</div></div></div>'+
     '<div class="leyenda"><span><i style="background:var(--G)"></i>Cumple objetivo</span><span><i style="background:#4b5563"></i>Debajo del objetivo</span><span><i style="background:none;border-top:2px dashed var(--R);border-radius:0;height:0"></i>Objetivo mensual</span></div>';
 }
+/** Torta con leyenda clicable. p.on = segmento seleccionado (los demás se atenúan). */
 function torta(partes,total,centro,sub){
-  let a=0; const seg=partes.filter(p=>p.n).map(p=>{ const d=p.n/total*360, s=p.c+' '+a+'deg '+(a+d)+'deg'; a+=d; return s; });
+  const hay=partes.some(p=>p.on);
+  let a=0; const seg=partes.filter(p=>p.n).map(p=>{ const d=p.n/total*360, c=hay&&!p.on?'color-mix(in srgb,'+p.c+' 30%,#fff)':p.c, s=c+' '+a+'deg '+(a+d)+'deg'; a+=d; return s; });
   return '<div class="pie-row"><div class="pie" style="background:conic-gradient('+seg.join(',')+')"><b>'+esc(centro)+'<small>'+esc(sub)+'</small></b></div><div class="pie-leg">'+
-    partes.map(p=>'<div'+(p.f?' class="clic" style="cursor:pointer" onclick="'+p.f+'"':'')+'><i style="background:'+p.c+'"></i>'+esc(p.l)+'<span>'+p.n+' · '+pTxt(pct(p.n,total))+'</span></div>').join('')+'</div></div>';
+    partes.map(p=>'<div class="leg'+(p.on?' sel':hay?' dim':'')+'" onclick="'+p.f+'"><i style="background:'+p.c+'"></i>'+esc(p.l)+'<span>'+p.n+' · '+pTxt(pct(p.n,total))+'</span></div>').join('')+'</div></div>';
 }
 function tortaResultado(L){
-  const c={}; L.forEach(x=>c[x.res]=(c[x.res]||0)+1);
+  const c={}, act=$('fRes').value; L.forEach(x=>c[x.res]=(c[x.res]||0)+1);
   const orden=['OK','Con observaciones al conductor','Con observaciones al móvil','Sin dato'].filter(r=>c[r]);
-  return '<h3>Resultado de auditoría <small>clic para filtrar</small></h3>'+torta(orden.map(r=>({l:r,n:c[r],c:COL_RES[r],f:"$('fRes').value='"+r+"';render()"})),L.length,L.length,'auditorías');
+  return '<h3>Resultado de auditoría <small>tocá para filtrar</small></h3>'+torta(orden.map(r=>({l:r,n:c[r],c:COL_RES[r],on:act===r,f:"sel('fRes','"+r+"')"})),L.length,L.length,'auditorías');
 }
-function tortaDesvios(L,conDesv){
-  return '<h3>Resultado de auditoría <small>según ítems con "No" · clic para filtrar</small></h3>'+torta([{l:'Sin desvíos',n:L.length-conDesv,c:'var(--G)',f:"$('fDesv').value='sin';render()"},{l:'Con 1 o más desvíos',n:conDesv,c:'var(--R)',f:"$('fDesv').value='con';render()"}],L.length,L.length,'auditorías');
+function tortaDesvios(L,D){
+  const con=L.filter(x=>desvios(x,D)>0).length, act=$('fDesv').value;
+  return '<h3>Resultado de auditoría <small>según ítems con "No" · tocá para filtrar</small></h3>'+torta([{l:'Sin desvíos',n:L.length-con,c:'var(--G)',on:act==='sin',f:"sel('fDesv','sin')"},{l:'Con 1 o más desvíos',n:con,c:'var(--R)',on:act==='con',f:"sel('fDesv','con')"}],L.length,L.length,'auditorías');
 }
 function itemsDesvio(L,D){
-  const r=D.map((d,k)=>{ if(d.info) return null; let n=0,ev=0; L.forEach(x=>{ const v=x.it[k]; if(v!=='-'){ev++; if(v==='N') n++;} }); return {d,k,n,ev}; }).filter(x=>x&&x.n).sort((a,b)=>b.n/b.ev-a.n/a.ev).slice(0,10);
+  let r=D.map((d,k)=>{ if(d.info) return null; let n=0,ev=0; L.forEach(x=>{ const v=x.it[k]; if(v!=='-'){ev++; if(v==='N') n++;} }); return {d,k,n,ev}; }).filter(x=>x&&x.n).sort((a,b)=>b.n/b.ev-a.n/a.ev);
+  const selR=r.find(x=>x.k===SEL.item); r=r.slice(0,10); if(selR&&r.indexOf(selR)<0) r.push(selR);
   if(!r.length) return '<div class="empty">Sin desvíos en el período 👌</div>';
   const max=Math.max(...r.map(x=>x.n/x.ev));
-  return r.map(x=>{ const p=pct(x.n,x.ev); return '<div class="bar-item" title="'+esc(x.d.t)+'"><div class="t"><span>'+x.d.n+'. '+esc(x.d.t)+'</span><span>'+x.n+' · '+pTxt(p)+'</span></div><div class="bar-track"><div class="bar-fill" style="width:'+(x.n/x.ev/max*100)+'%;background:'+(p>=10?'var(--R)':p>=5?'var(--A)':'var(--N)')+'"></div></div></div>'; }).join('');
+  return r.map(x=>{ const p=pct(x.n,x.ev), cl=SEL.item>=0?(SEL.item===x.k?' sel':' dim'):'';
+    return '<div class="bar-item clic'+cl+'" title="'+esc(x.d.t)+'" onclick="selItem('+x.k+')"><div class="t"><span>'+x.d.n+'. '+esc(x.d.t)+'</span><span>'+x.n+' · '+pTxt(p)+'</span></div><div class="bar-track"><div class="bar-fill" style="width:'+(x.n/x.ev/max*100)+'%;background:'+(p>=10?'var(--R)':p>=5?'var(--A)':'var(--N)')+'"></div></div></div>'; }).join('');
 }
 function puntos(L){
-  const c={}; L.forEach(x=>{ const p=x.pun||'(sin dato)'; c[p]=(c[p]||0)+1; });
+  const c={}, act=$('fPun').value; L.forEach(x=>{ const p=x.pun||'(sin dato)'; c[p]=(c[p]||0)+1; });
   const r=Object.entries(c).sort((a,b)=>b[1]-a[1]), max=r[0][1];
-  return '<div class="scroll" style="max-height:330px">'+r.map(([p,n])=>'<div class="bar-item clic" onclick="filtrarPor(\'fPun\',this.dataset.v)" data-v="'+esc(p)+'"><div class="t"><span>'+esc(p)+'</span><span>'+n+' · '+pTxt(pct(n,L.length))+'</span></div><div class="bar-track"><div class="bar-fill" style="width:'+(n/max*100)+'%;background:var(--B)"></div></div></div>').join('')+'</div>';
+  return '<div class="scroll" style="max-height:330px">'+r.map(([p,n])=>'<div class="bar-item clic'+(act?(act===p?' sel':' dim'):'')+'" onclick="sel(\'fPun\',selD(this))" data-v="'+esc(p)+'"><div class="t"><span>'+esc(p)+'</span><span>'+n+' · '+pTxt(pct(n,L.length))+'</span></div><div class="bar-track"><div class="bar-fill" style="width:'+(n/max*100)+'%;background:var(--B)"></div></div></div>').join('')+'</div>';
 }
 function durLugar(L,virt){
-  const c={}; L.forEach(x=>{ if(x.dur==null) return; const p=x.pun||'(sin dato)'; (c[p]=c[p]||[]).push(x.dur); });
+  const c={}, act=$('fPun').value; L.forEach(x=>{ if(x.dur==null) return; const p=x.pun||'(sin dato)'; (c[p]=c[p]||[]).push(x.dur); });
   const r=Object.entries(c).map(([p,a])=>({p,n:a.length,v:a.reduce((s,x)=>s+x,0)/a.length})).sort((a,b)=>b.v-a.v);
   if(!r.length) return '<div class="empty">Sin datos de duración</div>';
   const b=DB.cfg.banda, max=Math.max(b[1]*1.3,...r.map(x=>x.v));
   const band=virt?'':'<div class="band" style="left:'+(b[0]/max*100)+'%;width:'+((b[1]-b[0])/max*100)+'%"></div>';
   return '<div class="scroll" style="max-height:330px">'+r.map(x=>{ const col=virt?'var(--N)':x.v>b[1]?'var(--A)':x.v<b[0]?'var(--B)':'var(--G)';
-    return '<div class="bar-item" title="'+x.n+' auditorías con duración"><div class="t"><span>'+esc(x.p)+'</span><span>'+hDur(x.v)+'</span></div><div class="bar-track">'+band+'<div class="bar-fill" style="width:'+(x.v/max*100)+'%;background:'+col+';position:relative"></div></div></div>'; }).join('')+'</div>';
+    return '<div class="bar-item clic'+(act?(act===x.p?' sel':' dim'):'')+'" title="'+x.n+' auditorías con duración" onclick="sel(\'fPun\',selD(this))" data-v="'+esc(x.p)+'"><div class="t"><span>'+esc(x.p)+'</span><span>'+hDur(x.v)+'</span></div><div class="bar-track">'+band+'<div class="bar-fill" style="width:'+(x.v/max*100)+'%;background:'+col+';position:relative"></div></div></div>'; }).join('')+'</div>';
 }
-function filtrarPor(id,v){ $(id).value=v; render(); window.scrollTo({top:0,behavior:'smooth'}); }
 
 function tablaConductores(L,D){
-  const c={};
+  const c={}, act=$('fCon').value;
   L.forEach(x=>{ const o=c[x.con]=c[x.con]||{con:x.con,n:0,ult:'',d:[],s:0,no:0,obs:0};
     o.n++; if(x.f>o.ult) o.ult=x.f; if(x.dur!=null) o.d.push(x.dur); const e=evalItems(x,D); o.s+=e.s; o.no+=e.n;
     if(VISTA==='vVirt' ? e.n>0 : (x.res!=='OK'&&x.res!=='Sin dato')) o.obs++; });
@@ -429,8 +474,9 @@ function tablaConductores(L,D){
   const O=ORD[VISTA]; r.sort((a,b)=>{ const va=a[O.k], vb=b[O.k]; if(va==null) return 1; if(vb==null) return -1; return (typeof va==='string'?va.localeCompare(vb):va-vb)*O.d; });
   const th=(k,t,n)=>'<th class="s'+(n?' n':'')+'" onclick="ordenar(\''+k+'\')">'+t+(O.k===k?(O.d>0?' ▲':' ▼'):'')+'</th>';
   const lblObs=VISTA==='vVirt'?'Con desvíos':'Con observaciones';
-  const filas=r.map(o=>'<tr class="row" onclick="filtrarPor(\'fCon\',this.dataset.v)" data-v="'+esc(o.con)+'"><td>'+esc(o.con)+'</td><td class="n">'+o.n+'</td><td class="n">'+o.obs+'</td><td class="n">'+pTxt(o.cu)+'</td><td class="n">'+hDur(o.dp)+'</td><td class="n">'+fDMY(o.ult)+'</td><td class="n">'+semDias(o.dias)+'</td></tr>').join('');
-  const cards=r.map(o=>'<div class="mcard" onclick="filtrarPor(\'fCon\',this.dataset.v)" data-v="'+esc(o.con)+'"><div class="h"><span>'+esc(o.con)+'</span><span>'+o.n+'</span></div><div class="d">'+lblObs+': '+o.obs+' · Ítems: '+pTxt(o.cu)+' · Duración: '+hDur(o.dp)+'</div><div class="d">Última: '+fDMY(o.ult)+' · '+semDias(o.dias)+'</div></div>').join('');
+  const cl=o=>act?(act===o.con?' sel':' dim'):'';
+  const filas=r.map(o=>'<tr class="row'+cl(o)+'" onclick="sel(\'fCon\',selD(this))" data-v="'+esc(o.con)+'"><td>'+esc(o.con)+'</td><td class="n">'+o.n+'</td><td class="n">'+o.obs+'</td><td class="n">'+pTxt(o.cu)+'</td><td class="n">'+hDur(o.dp)+'</td><td class="n">'+fDMY(o.ult)+'</td><td class="n">'+semDias(o.dias)+'</td></tr>').join('');
+  const cards=r.map(o=>'<div class="mcard'+cl(o)+'" onclick="sel(\'fCon\',selD(this))" data-v="'+esc(o.con)+'"><div class="h"><span>'+esc(o.con)+'</span><span>'+o.n+'</span></div><div class="d">'+lblObs+': '+o.obs+' · Ítems: '+pTxt(o.cu)+' · Duración: '+hDur(o.dp)+'</div><div class="d">Última: '+fDMY(o.ult)+' · '+semDias(o.dias)+'</div></div>').join('');
   return '<div class="tbl-desk tbl-wrap scroll"><table><thead><tr>'+th('con','Conductor')+th('n','Auditorías',1)+th('obs',lblObs,1)+th('cu','Cumpl. ítems',1)+th('dp','Duración prom.',1)+th('ult','Última auditoría en el período',1)+th('dias','Días desde la última auditoría',1)+'</tr></thead><tbody>'+filas+'</tbody></table></div><div class="cards-m scroll">'+cards+'</div>';
 }
 function semDias(d){ return '<span class="muted">'+d+' días</span>'; }
