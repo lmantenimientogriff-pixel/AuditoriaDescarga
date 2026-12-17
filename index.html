@@ -165,7 +165,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <div class="f"><label>Período</label>
     <select id="fPer" onchange="cambiarPeriodo()">
       <option value="12">Últimos 12 meses</option><option value="anio">Año actual</option><option value="anioAnt">Año anterior</option>
-      <option value="6">Últimos 6 meses</option><option value="todo">Todo el historial</option><option value="custom">Personalizado</option>
+      <option value="6">Últimos 6 meses</option><option value="todo">Todo (desde 2025)</option><option value="custom">Personalizado</option>
     </select></div>
   <div class="f fecha"><label>Desde</label><input type="date" id="fDesde" onchange="fPer.value='custom';render()"></div>
   <div class="f fecha"><label>Hasta</label><input type="date" id="fHasta" onchange="fPer.value='custom';render()"></div>
@@ -174,6 +174,8 @@ td.n,th.n{text-align:right;white-space:nowrap}
   <div class="f"><label>Punto de descarga</label><select id="fPun" onchange="render()"></select></div>
   <div class="f"><label>Auditor</label><select id="fAud" onchange="render()"></select></div>
   <div class="f" id="wRes"><label>Resultado</label><select id="fRes" onchange="render()"></select></div>
+  <div class="f" id="wDesv"><label>Desvíos</label>
+    <select id="fDesv" onchange="render()"><option value="">Todas</option><option value="con">Con desvíos</option><option value="sin">Sin desvíos</option></select></div>
   <div class="f" id="wBase"><label>Base</label>
     <select id="fBase" onchange="render()"><option value="">Todas</option><option value="P">BD presencial (MoreApp)</option><option value="H">Histórico (base vieja)</option></select></div>
   <button class="btn sec" onclick="limpiar()">Limpiar</button>
@@ -274,6 +276,7 @@ function goTo(v){
   $('filtros').style.display = v==='vUsr' ? 'none' : 'flex';
   $('htit').textContent = SISTEMA + (v==='vPres'?' — Presenciales':v==='vVirt'?' — Cámaras (CCTV)':' — Usuarios');
   $('wRes').style.display = v==='vPres' ? '' : 'none';
+  $('wDesv').style.display = v==='vVirt' ? '' : 'none';
   $('wBase').style.display = v==='vPres' && DB && DB.cfg.histHasta ? '' : 'none';
   if(v==='vUsr') listarUsr(); else if(DB){ if($('fPer').value==='todo') cambiarPeriodo(true); llenarCombos(); render(); }
   window.scrollTo(0,0);
@@ -310,11 +313,11 @@ function llenarCombos(){
   opciones($('fCon'),u('con'),'Todos'); opciones($('fUni'),u('uni'),'Todas'); opciones($('fPun'),u('pun'),'Todos'); opciones($('fAud'),u('aud'),'Todos');
   if(VISTA==='vPres') opciones($('fRes'),u('res'),'Todos');
 }
-function limpiar(){ ['fCon','fUni','fPun','fAud','fRes','fBase'].forEach(i=>$(i).value=''); $('fPer').value='12'; cambiarPeriodo(); }
+function limpiar(){ ['fCon','fUni','fPun','fAud','fRes','fBase','fDesv'].forEach(i=>$(i).value=''); $('fPer').value='12'; cambiarPeriodo(); }
 function filtrados(){
   const d=$('fDesde').value, h=$('fHasta').value, c=$('fCon').value, un=$('fUni').value, p=$('fPun').value, a=$('fAud').value;
-  const r=VISTA==='vPres'?$('fRes').value:'', b=VISTA==='vPres'?$('fBase').value:'';
-  return base().filter(x=>(!d||x.f>=d)&&(!h||x.f<=h)&&(!c||x.con===c)&&(!un||x.uni===un)&&(!p||x.pun===p)&&(!a||x.aud===a)&&(!r||x.res===r)&&(!b||x.o===b));
+  const r=VISTA==='vPres'?$('fRes').value:'', b=VISTA==='vPres'?$('fBase').value:'', dv=VISTA==='vVirt'?$('fDesv').value:'', D=defs();
+  return base().filter(x=>(!dv||(dv==='con')===(desvios(x,D)>0))&&(!d||x.f>=d)&&(!h||x.f<=h)&&(!c||x.con===c)&&(!un||x.uni===un)&&(!p||x.pun===p)&&(!a||x.aud===a)&&(!r||x.res===r)&&(!b||x.o===b));
 }
 
 // ===================== CÁLCULOS =====================
@@ -347,7 +350,7 @@ function render(){
   k+=kpi('Conductores auditados',nCon,nPun+' puntos de descarga','');
 
   let h='<div class="kpis">'+k+'</div><div class="grid">';
-  h+='<div class="card c12"><h3>Auditorías por mes <small>Barra verde = alcanzó el objetivo mensual</small></h3>'+graficoMeses(meses)+'</div>';
+  h+='<div class="card c12"><h3>Auditorías por mes <small>'+(virt?'por fecha de auditoría · ':'')+'barra verde = alcanzó el objetivo mensual</small></h3>'+graficoMeses(meses)+'</div>';
   h+='<div class="card c5">'+(virt?tortaDesvios(L,conDesv):tortaResultado(L))+'</div>';
   h+='<div class="card c7"><h3>Ítems con más desvíos <small>% de auditorías con "No" en ese ítem</small></h3>'+itemsDesvio(L,D)+'</div>';
   h+='<div class="card c6"><h3>Puntos de descarga <small>clic para filtrar</small></h3>'+puntos(L)+'</div>';
@@ -357,7 +360,7 @@ function render(){
      '<label><input type="checkbox" id="soloObs" onchange="renderRegistro()"> Solo con observaciones / desvíos</label>'+
      '<input type="search" id="qReg" placeholder="Buscar en observaciones…" oninput="renderRegistro()">'+
      '<button class="btn sec mini" onclick="exportarCSV()">⬇ Excel (CSV)</button></span></h3><div id="registro"></div></div>';
-  h+='</div><p class="muted" style="font-size:12px;margin-top:12px">Datos actualizados: '+esc(DB.generado)+(DB.cfg.histHasta&&!virt?' · Histórico (base vieja) incluido hasta el '+fDMY(DB.cfg.histHasta)+' (excluido)':'')+'</p>';
+  h+='</div><p class="muted" style="font-size:12px;margin-top:12px">Datos actualizados: '+esc(DB.generado)+(DB.cfg.desde?' · Se muestran auditorías desde el '+fDMY(DB.cfg.desde):'')+(DB.cfg.histHasta&&!virt?' · Histórico (base vieja) incluido hasta el '+fDMY(DB.cfg.histHasta)+' (excluido)':'')+'</p>';
   const q=$('qReg')?$('qReg').value:'', so=$('soloObs')?$('soloObs').checked:false;
   el.innerHTML=h;
   $('qReg').value=q; $('soloObs').checked=so;
@@ -391,7 +394,7 @@ function tortaResultado(L){
   return '<h3>Resultado de auditoría <small>clic para filtrar</small></h3>'+torta(orden.map(r=>({l:r,n:c[r],c:COL_RES[r],f:"$('fRes').value='"+r+"';render()"})),L.length,L.length,'auditorías');
 }
 function tortaDesvios(L,conDesv){
-  return '<h3>Resultado de auditoría <small>según ítems con "No"</small></h3>'+torta([{l:'Sin desvíos',n:L.length-conDesv,c:'var(--G)'},{l:'Con 1 o más desvíos',n:conDesv,c:'var(--R)'}],L.length,L.length,'auditorías');
+  return '<h3>Resultado de auditoría <small>según ítems con "No" · clic para filtrar</small></h3>'+torta([{l:'Sin desvíos',n:L.length-conDesv,c:'var(--G)',f:"$('fDesv').value='sin';render()"},{l:'Con 1 o más desvíos',n:conDesv,c:'var(--R)',f:"$('fDesv').value='con';render()"}],L.length,L.length,'auditorías');
 }
 function itemsDesvio(L,D){
   const r=D.map((d,k)=>{ if(d.info) return null; let n=0,ev=0; L.forEach(x=>{ const v=x.it[k]; if(v!=='-'){ev++; if(v==='N') n++;} }); return {d,k,n,ev}; }).filter(x=>x&&x.n).sort((a,b)=>b.n/b.ev-a.n/a.ev).slice(0,10);
@@ -428,7 +431,7 @@ function tablaConductores(L,D){
   const lblObs=VISTA==='vVirt'?'Con desvíos':'Con observaciones';
   const filas=r.map(o=>'<tr class="row" onclick="filtrarPor(\'fCon\',this.dataset.v)" data-v="'+esc(o.con)+'"><td>'+esc(o.con)+'</td><td class="n">'+o.n+'</td><td class="n">'+o.obs+'</td><td class="n">'+pTxt(o.cu)+'</td><td class="n">'+hDur(o.dp)+'</td><td class="n">'+fDMY(o.ult)+'</td><td class="n">'+semDias(o.dias)+'</td></tr>').join('');
   const cards=r.map(o=>'<div class="mcard" onclick="filtrarPor(\'fCon\',this.dataset.v)" data-v="'+esc(o.con)+'"><div class="h"><span>'+esc(o.con)+'</span><span>'+o.n+'</span></div><div class="d">'+lblObs+': '+o.obs+' · Ítems: '+pTxt(o.cu)+' · Duración: '+hDur(o.dp)+'</div><div class="d">Última: '+fDMY(o.ult)+' · '+semDias(o.dias)+'</div></div>').join('');
-  return '<div class="tbl-desk tbl-wrap scroll"><table><thead><tr>'+th('con','Conductor')+th('n','Auditorías',1)+th('obs',lblObs,1)+th('cu','Cumpl. ítems',1)+th('dp','Duración prom.',1)+th('ult','Última en el período',1)+th('dias','Días desde la última auditoría',1)+'</tr></thead><tbody>'+filas+'</tbody></table></div><div class="cards-m scroll">'+cards+'</div>';
+  return '<div class="tbl-desk tbl-wrap scroll"><table><thead><tr>'+th('con','Conductor')+th('n','Auditorías',1)+th('obs',lblObs,1)+th('cu','Cumpl. ítems',1)+th('dp','Duración prom.',1)+th('ult','Última auditoría en el período',1)+th('dias','Días desde la última auditoría',1)+'</tr></thead><tbody>'+filas+'</tbody></table></div><div class="cards-m scroll">'+cards+'</div>';
 }
 function semDias(d){ return '<span class="muted">'+d+' días</span>'; }
 function ordenar(k){ const O=ORD[VISTA]; if(O.k===k) O.d*=-1; else { O.k=k; O.d=k==='con'?1:-1; } render(); }
@@ -449,19 +452,19 @@ function renderRegistro(){
   const D=defs(), L=registroFiltrado(), LIM=300, R=L.slice(0,LIM);
   if(!L.length){ $('registro').innerHTML='<div class="empty">Sin registros</div>'; return; }
   const filas=R.map(x=>{ const t=[x.obs,x.com].filter(Boolean).join(' · ');
-    return '<tr class="row" onclick="detalle(\''+x.id+'\')"><td class="n">'+fDMY(x.f)+'</td><td>'+esc(x.con)+'</td><td>'+esc(x.uni)+'</td><td>'+esc(x.pun)+'</td><td>'+esc(x.aud)+'</td><td class="n">'+hDur(x.dur)+'</td><td>'+pillRes(x,D)+'</td><td class="obs">'+(t?esc(t):'<span class="muted">—</span>')+'</td></tr>'; }).join('');
+    return '<tr class="row" onclick="detalle(\''+x.id+'\')"><td class="n">'+fDMY(x.f)+(x.sm?'*':'')+'</td>'+(VISTA==='vVirt'?'<td class="n">'+fDMY(x.fd)+'</td>':'')+'<td>'+esc(x.con)+'</td><td>'+esc(x.uni)+'</td><td>'+esc(x.pun)+'</td><td>'+esc(x.aud)+'</td><td class="n">'+hDur(x.dur)+'</td><td>'+pillRes(x,D)+'</td><td class="obs">'+(t?esc(t):'<span class="muted">—</span>')+'</td></tr>'; }).join('');
   const cards=R.map(x=>{ const t=[x.obs,x.com].filter(Boolean).join(' · ');
-    return '<div class="mcard" onclick="detalle(\''+x.id+'\')"><div class="h"><span>'+fDMY(x.f)+' · '+esc(x.con)+'</span>'+pillRes(x,D)+'</div><div class="d">'+esc(x.uni)+' · '+esc(x.pun)+' · '+hDur(x.dur)+'</div>'+(t?'<div class="d" style="color:#374151">'+esc(t)+'</div>':'')+'</div>'; }).join('');
-  $('registro').innerHTML='<div class="tbl-desk tbl-wrap scroll"><table><thead><tr><th class="n">Fecha</th><th>Conductor</th><th>Unidad</th><th>Punto de descarga</th><th>Auditor</th><th class="n">Duración</th><th>Resultado</th><th>Observaciones / comentarios</th></tr></thead><tbody>'+filas+'</tbody></table></div><div class="cards-m scroll">'+cards+'</div>'+
-    '<p class="muted" style="font-size:12px;margin-top:6px">'+L.length+' registros'+(L.length>LIM?' (se muestran los '+LIM+' más recientes; el Excel incluye todos)':'')+' · clic en una fila para ver el checklist completo</p>';
+    return '<div class="mcard" onclick="detalle(\''+x.id+'\')"><div class="h"><span>'+fDMY(x.f)+(x.sm?'*':'')+' · '+esc(x.con)+'</span>'+pillRes(x,D)+'</div><div class="d">'+(VISTA==='vVirt'?'Descarga: '+fDMY(x.fd)+' · ':'')+esc(x.uni)+' · '+esc(x.pun)+' · '+hDur(x.dur)+'</div>'+(t?'<div class="d" style="color:#374151">'+esc(t)+'</div>':'')+'</div>'; }).join('');
+  $('registro').innerHTML='<div class="tbl-desk tbl-wrap scroll"><table><thead><tr><th class="n">'+(VISTA==='vVirt'?'Fecha auditoría</th><th class="n">Fecha descarga':'Fecha')+'</th><th>Conductor</th><th>Unidad</th><th>Punto de descarga</th><th>Auditor</th><th class="n">Duración</th><th>Resultado</th><th>Observaciones / comentarios</th></tr></thead><tbody>'+filas+'</tbody></table></div><div class="cards-m scroll">'+cards+'</div>'+
+    '<p class="muted" style="font-size:12px;margin-top:6px">'+L.length+' registros'+(L.length>LIM?' (se muestran los '+LIM+' más recientes; el Excel incluye todos)':'')+' · clic en una fila para ver el checklist completo'+(VISTA==='vVirt'&&L.some(x=>x.sm)?'<br>* Respuesta sin marca temporal: se toma la fecha de descarga como fecha de auditoría.':'')+'</p>';
 }
 
 function detalle(id){
   const x=base().find(r=>r.id===id); if(!x) return; const D=defs(), virt=VISTA==='vVirt';
-  $('mTit').textContent=fDMY(x.f)+' · '+x.con;
+  $('mTit').textContent=(virt?'Auditoría del ':'')+fDMY(x.f)+' · '+x.con;
   $('mSub').textContent=(virt?'Auditoría por cámaras (CCTV)':'Auditoría presencial'+(x.o==='H'?' · base histórica':''))+' · '+x.pun;
   const e=evalItems(x,D);
-  let h='<div class="dgrid"><div><span class="k">Unidad</span>'+esc(x.uni||'—')+'</div><div><span class="k">Punto de descarga</span>'+esc(x.pun||'—')+'</div><div><span class="k">Auditor</span>'+esc(x.aud||'—')+'</div>'+
+  let h='<div class="dgrid">'+(virt?'<div><span class="k">Fecha de auditoría</span>'+fDMY(x.f)+(x.sm?' (sin marca temporal)':'')+'</div><div><span class="k">Fecha de la descarga</span>'+fDMY(x.fd)+'</div>':'')+'<div><span class="k">Unidad</span>'+esc(x.uni||'—')+'</div><div><span class="k">Punto de descarga</span>'+esc(x.pun||'—')+'</div><div><span class="k">Auditor</span>'+esc(x.aud||'—')+'</div>'+
     '<div><span class="k">'+(virt?'Llegada / salida':'Inicio / fin')+'</span>'+esc((x.hi||'—')+' / '+(x.hf||'—'))+'</div><div><span class="k">Duración</span>'+hDur(x.dur)+'</div>'+
     '<div><span class="k">Resultado</span>'+pillRes(x,D)+'</div><div><span class="k">Cumplimiento de ítems</span>'+e.s+' / '+(e.s+e.n)+' ('+pTxt(pct(e.s,e.s+e.n))+')</div>'+(x.ubi?'<div style="grid-column:1/-1"><span class="k">Ubicación</span>'+esc(x.ubi)+'</div>':'')+'</div>';
   if(x.obs) h+='<div class="nota"><b>Observaciones:</b> '+esc(x.obs)+'</div>';
@@ -480,9 +483,9 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') cerrarModal(); });
 
 function exportarCSV(){
   const D=defs(), L=registroFiltrado(), virt=VISTA==='vVirt';
-  const cab=['Fecha','Conductor','Unidad','Punto de descarga','Auditor',virt?'Hora llegada':'Hora inicio',virt?'Hora salida':'Hora fin','Duración (h)',virt?'Desvíos':'Resultado','Cumplimiento ítems %','Observaciones','Comentarios'].concat(D.map(d=>d.n+'. '+d.t));
+  const cab=(virt?['Fecha auditoría','Fecha descarga']:['Fecha']).concat(['Conductor','Unidad','Punto de descarga','Auditor',virt?'Hora llegada':'Hora inicio',virt?'Hora salida':'Hora fin','Duración (h)',virt?'Desvíos':'Resultado','Cumplimiento ítems %','Observaciones','Comentarios']).concat(D.map(d=>d.n+'. '+d.t));
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  const filas=L.map(x=>{ const e=evalItems(x,D); return [fDMY(x.f),x.con,x.uni,x.pun,x.aud,x.hi,x.hf,x.dur==null?'':String(x.dur).replace('.',','),virt?e.n:x.res,String(pct(e.s,e.s+e.n)).replace('.',','),x.obs||'',x.com||'']
+  const filas=L.map(x=>{ const e=evalItems(x,D); return (virt?[fDMY(x.f),fDMY(x.fd)]:[fDMY(x.f)]).concat([x.con,x.uni,x.pun,x.aud,x.hi,x.hf,x.dur==null?'':String(x.dur).replace('.',','),virt?e.n:x.res,String(pct(e.s,e.s+e.n)).replace('.',','),x.obs||'',x.com||''])
     .concat(D.map((d,k)=>d.info&&!d.inv?((x.inf&&x.inf[k])||''):({S:d.inv?'NO':'SI',N:d.inv?'SI':'NO','-':'N/A'}[x.it[k]]))); });
   const csv='﻿'+[cab].concat(filas).map(f=>f.map(q).join(';')).join('\r\n');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
